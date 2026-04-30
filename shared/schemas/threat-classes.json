@@ -1,0 +1,507 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paymedia.lk/pmss/schemas/threat-classes.json",
+  "title": "PMSS Threat Classes",
+  "description": "Canonical enumeration of all threat classes detected by each PMSS module. This file serves as the source of truth for valid threat_class values in ThreatEvent payloads.",
+  "type": "object",
+  "modules": {
+    "APPSHIELD": {
+      "description": "Application integrity and anti-tampering module. Detects runtime manipulation, hooking frameworks, debugging, and binary modification.",
+      "threat_classes": [
+        {
+          "id": "FRIDA_DETECTED",
+          "description": "Frida dynamic instrumentation toolkit or similar hooking framework detected in process memory, loaded libraries, or via port scanning (default: 27042).",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Named pipe scanning (/tmp/frida-*)",
+            "Library injection detection (frida-agent)",
+            "Port scanning (TCP 27042)",
+            "Process name enumeration",
+            "Memory pattern matching"
+          ]
+        },
+        {
+          "id": "XPOSED_DETECTED",
+          "description": "Xposed Framework, EdXposed, LSPosed, or similar method-hooking framework detected via stack trace analysis, class loading inspection, or system property checks.",
+          "severity_default": "critical",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "Stack trace inspection for Xposed bridge classes",
+            "Class loader analysis",
+            "System property checks",
+            "Installed app enumeration",
+            "Native method hooking detection"
+          ]
+        },
+        {
+          "id": "DEBUGGER_ATTACHED",
+          "description": "A debugger (JDWP, LLDB, GDB, or platform debugger) is attached to the application process, enabling runtime code inspection and modification.",
+          "severity_default": "high",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Debug.isDebuggerConnected() (Android)",
+            "ptrace self-attach check (Android/iOS)",
+            "sysctl P_TRACED flag (iOS)",
+            "JDWP thread detection (Android)",
+            "Debug port scanning"
+          ]
+        },
+        {
+          "id": "APP_SIGNATURE_MISMATCH",
+          "description": "The application's code signing certificate does not match the expected signing identity. Indicates the app has been re-signed, potentially with malicious modifications.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "APK signing certificate SHA-256 comparison (Android)",
+            "Code signature validation (iOS)",
+            "Provisioning profile verification (iOS)",
+            "V2/V3 signature scheme validation (Android)"
+          ]
+        },
+        {
+          "id": "EMULATOR_DETECTED",
+          "description": "The application is running in an emulator, simulator, or virtual machine rather than on physical hardware. May indicate automated analysis or testing environment.",
+          "severity_default": "medium",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Build properties inspection (ro.hardware, ro.product.model)",
+            "Sensor availability and fidelity checks",
+            "Telephony and baseband checks",
+            "File system artifact detection (/dev/qemu_pipe, /dev/goldfish_pipe)",
+            "Timing-based detection (instruction timing anomalies)"
+          ]
+        },
+        {
+          "id": "BINARY_TAMPERED",
+          "description": "The application binary has been modified after signing. Integrity checks (CRC, hash comparisons, section analysis) indicate code or resource tampering.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "DEX file CRC32 verification (Android)",
+            "Native library hash validation",
+            "Resource integrity checks",
+            "Mach-O section analysis (iOS)",
+            "Runtime code comparison against known-good hashes"
+          ]
+        }
+      ]
+    },
+    "OVERLAYSHIELD": {
+      "description": "Screen overlay and input interception protection module. Detects visual overlay attacks, accessibility service abuse, and unauthorized screen capture.",
+      "threat_classes": [
+        {
+          "id": "OVERLAY_DETECTED",
+          "description": "A suspicious window or view is drawn on top of the application, potentially used for phishing credential capture or misleading the user (e.g., fake login dialogs).",
+          "severity_default": "high",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "WindowManager overlay flag inspection (TYPE_APPLICATION_OVERLAY)",
+            "View hierarchy traversal for foreign views",
+            "SYSTEM_ALERT_WINDOW permission monitoring",
+            "Z-order analysis of visible windows",
+            "Pixel comparison for overlay detection"
+          ]
+        },
+        {
+          "id": "ACCESSIBILITY_ABUSE",
+          "description": "An accessibility service is performing actions beyond legitimate assistive use, such as reading screen content, injecting touch events, or capturing input fields.",
+          "severity_default": "high",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "Active accessibility service enumeration",
+            "AccessibilityEvent monitoring",
+            "Permission combination analysis",
+            "Behavioural analysis of accessibility service actions",
+            "Known malicious service signature matching"
+          ]
+        },
+        {
+          "id": "TAPJACKING",
+          "description": "Touch events are being intercepted or obscured by invisible or partially transparent overlays, potentially tricking users into performing unintended actions.",
+          "severity_default": "high",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "FLAG_WINDOW_IS_OBSCURED flag detection on MotionEvent",
+            "FLAG_WINDOW_IS_PARTIALLY_OBSCURED detection",
+            "filterTouchesWhenObscured enforcement verification",
+            "Touch coordinate validation against visible UI bounds"
+          ]
+        },
+        {
+          "id": "SCREEN_RECORDING",
+          "description": "Active screen recording, screen capture service, or media projection session detected while the application is in the foreground with sensitive content displayed.",
+          "severity_default": "medium",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "MediaProjection session detection (Android)",
+            "UIScreen.isCaptured monitoring (iOS)",
+            "Screen recording app detection",
+            "Virtual display enumeration (Android)",
+            "Screenshot notification monitoring"
+          ]
+        },
+        {
+          "id": "CUSTOM_KEYBOARD",
+          "description": "A third-party keyboard with network access capability is active during input of sensitive data (passwords, PINs, financial data), potentially enabling keylogging.",
+          "severity_default": "low",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "InputMethodManager current IME inspection (Android)",
+            "UITextInputMode monitoring (iOS)",
+            "Keyboard app permission analysis (INTERNET permission)",
+            "Known malicious keyboard signature matching"
+          ]
+        },
+        {
+          "id": "NOTIFICATION_OVERLAY",
+          "description": "Notification-based overlays (heads-up notifications, custom notification views) detected during sensitive operations, potentially used for social engineering or distraction attacks.",
+          "severity_default": "low",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "Active notification enumeration during sensitive screens",
+            "Notification channel importance level analysis",
+            "Custom notification view detection",
+            "Heads-up notification timing correlation"
+          ]
+        }
+      ]
+    },
+    "RATSHIELD": {
+      "description": "Remote Access Trojan detection module. Identifies RAT software, unauthorized remote control sessions, and command-and-control communication patterns.",
+      "threat_classes": [
+        {
+          "id": "KNOWN_RAT_INSTALLED",
+          "description": "A known Remote Access Trojan or commercially available remote access tool (e.g., AhMyth, AndroRAT, SpyNote, DroidJack) is installed on the device.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Package name matching against RAT signature database",
+            "APK hash matching against known RAT hashes",
+            "Certificate fingerprint matching",
+            "App metadata analysis (permissions, services, receivers)",
+            "ML-based behavioural classification"
+          ]
+        },
+        {
+          "id": "ACCESSIBILITY_RAT",
+          "description": "An accessibility-service-based RAT pattern detected: an app is using accessibility services to read screen content, inject input, and exfiltrate data without traditional RAT infrastructure.",
+          "severity_default": "critical",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "Accessibility service + network permission combination",
+            "Screen content reading pattern detection",
+            "Automated UI interaction pattern analysis",
+            "Data exfiltration pattern via accessibility events",
+            "Correlation with known accessibility RAT signatures"
+          ]
+        },
+        {
+          "id": "C2_TRAFFIC",
+          "description": "Network traffic patterns consistent with command-and-control (C2) communication detected. Includes beaconing behaviour, encrypted channel establishment to suspicious endpoints, and DNS tunneling.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "DNS query pattern analysis (DGA detection, DNS tunneling)",
+            "Network connection beaconing interval analysis",
+            "TLS fingerprint matching (JA3/JA4) against known C2 frameworks",
+            "IP/domain reputation checking against threat intelligence feeds",
+            "Unusual port and protocol usage detection"
+          ]
+        },
+        {
+          "id": "PROCESS_INJECTION",
+          "description": "Code or process injection into the application's process space detected. An external process is attempting to inject code, modify memory, or hijack execution flow.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "ptrace attachment detection",
+            "/proc/self/maps monitoring for injected libraries",
+            "Memory region permission change detection",
+            "Dynamic linker hook detection",
+            "Runtime class loading from unexpected sources"
+          ]
+        },
+        {
+          "id": "REMOTE_DESKTOP_ACTIVE",
+          "description": "An active remote desktop or screen sharing session detected (TeamViewer, AnyDesk, VNC, Chrome Remote Desktop, etc.), enabling a remote attacker to view and control the device.",
+          "severity_default": "high",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Known remote desktop app detection (package enumeration)",
+            "MediaProjection/VirtualDisplay session detection",
+            "Screen sharing service detection",
+            "Input injection source analysis",
+            "Network traffic pattern analysis for remote desktop protocols"
+          ]
+        },
+        {
+          "id": "DEVICE_ADMIN_ABUSE",
+          "description": "A third-party application holds device administrator privileges, which could be used to prevent uninstallation, lock the device, wipe data, or enforce malicious policies.",
+          "severity_default": "high",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "DevicePolicyManager active admin enumeration",
+            "Device admin app reputation analysis",
+            "Unexpected device admin activation monitoring",
+            "Admin privilege scope analysis"
+          ]
+        },
+        {
+          "id": "SUSPICIOUS_PERMISSIONS",
+          "description": "An installed application has a combination of permissions (accessibility + overlay + internet + SMS + contacts) that is characteristic of RAT or spyware functionality.",
+          "severity_default": "medium",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "Permission combination risk scoring",
+            "ML-based permission pattern classification",
+            "Comparison against known malware permission profiles",
+            "Runtime permission grant monitoring",
+            "New app installation with high-risk permission requests"
+          ]
+        }
+      ]
+    },
+    "DEVICESHIELD": {
+      "description": "Device security posture assessment module. Evaluates hardware and OS-level security controls including root/jailbreak status, OS patch level, and platform attestation.",
+      "threat_classes": [
+        {
+          "id": "ROOT_DETECTED",
+          "description": "Root access detected on Android device via su binary presence, Magisk, SuperSU, or other root management frameworks. Rooted devices can bypass application sandboxing.",
+          "severity_default": "high",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "su binary path scanning (/system/bin/su, /system/xbin/su)",
+            "Magisk detection (MagiskManager, mount namespace analysis)",
+            "SuperSU detection",
+            "Build tags inspection (test-keys)",
+            "Directory permission analysis (/data, /system writability)",
+            "SafetyNet/Play Integrity root verdict"
+          ]
+        },
+        {
+          "id": "JAILBREAK_DETECTED",
+          "description": "Jailbreak detected on iOS device via presence of Cydia, Sileo, unauthorized file system access, or sandbox escape indicators.",
+          "severity_default": "high",
+          "platforms": ["ios"],
+          "detection_vectors": [
+            "Cydia/Sileo URL scheme detection",
+            "Unauthorized file path access (/Applications/Cydia.app, /private/var/lib/apt)",
+            "Sandbox integrity verification (fork() test)",
+            "Dynamic library injection detection",
+            "File system write test outside sandbox"
+          ]
+        },
+        {
+          "id": "OS_OUTDATED",
+          "description": "The device operating system version or security patch level is below the minimum threshold, leaving known vulnerabilities unpatched.",
+          "severity_default": "low",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Android security patch level comparison against minimum",
+            "iOS version comparison against minimum supported",
+            "CVE database cross-reference for known OS vulnerabilities"
+          ]
+        },
+        {
+          "id": "SIDELOADED_APP",
+          "description": "The PMSS-protected application was installed from a source other than the official app store (Google Play Store, Apple App Store), indicating potential sideloading of a modified version.",
+          "severity_default": "medium",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "PackageManager installer name inspection (Android)",
+            "App Store receipt validation (iOS)",
+            "Installation source verification",
+            "Enterprise distribution profile detection (iOS)"
+          ]
+        },
+        {
+          "id": "NO_SCREEN_LOCK",
+          "description": "No screen lock mechanism (PIN, pattern, password, biometric) is configured on the device, leaving it physically unprotected.",
+          "severity_default": "medium",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "KeyguardManager isDeviceSecure() check (Android)",
+            "LAContext canEvaluatePolicy check (iOS)",
+            "BiometricManager enrollment status (Android)"
+          ]
+        },
+        {
+          "id": "DEVELOPER_OPTIONS",
+          "description": "Developer options and/or USB debugging are enabled on the device, increasing the attack surface for ADB-based attacks and data extraction.",
+          "severity_default": "low",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "Settings.Global.DEVELOPMENT_SETTINGS_ENABLED check",
+            "Settings.Global.ADB_ENABLED check",
+            "USB debugging connection status"
+          ]
+        },
+        {
+          "id": "NO_HSM",
+          "description": "The device does not support hardware-backed key storage (TEE/StrongBox on Android, Secure Enclave on iOS). Cryptographic keys are stored in software, making them more vulnerable to extraction.",
+          "severity_default": "medium",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "KeyInfo.isInsideSecureHardware() check (Android)",
+            "StrongBox availability check (Android)",
+            "Secure Enclave availability check (iOS)",
+            "KeyStore attestation analysis"
+          ]
+        },
+        {
+          "id": "INSECURE_NETWORK",
+          "description": "The device is connected to an insecure network: open (unencrypted) Wi-Fi, Wi-Fi with weak encryption (WEP), or a network matching known malicious network signatures.",
+          "severity_default": "medium",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Wi-Fi encryption type inspection (WPA3, WPA2, WEP, OPEN)",
+            "Network SSID/BSSID reputation checking",
+            "VPN connection status verification",
+            "ARP spoofing detection",
+            "Captive portal detection"
+          ]
+        },
+        {
+          "id": "PLAY_INTEGRITY_FAIL",
+          "description": "Google Play Integrity API attestation returned a failing verdict. The device or app may be tampered with, running on an unrecognized environment, or failing to meet integrity requirements.",
+          "severity_default": "high",
+          "platforms": ["android"],
+          "detection_vectors": [
+            "Play Integrity API standard request verdict",
+            "Device integrity verdict (MEETS_DEVICE_INTEGRITY)",
+            "App integrity verdict (PLAY_RECOGNIZED)",
+            "Account licensing verdict",
+            "Nonce freshness validation"
+          ]
+        },
+        {
+          "id": "APP_ATTEST_FAIL",
+          "description": "Apple App Attest validation failed. The attestation key, assertion, or receipt could not be verified, indicating potential app tampering or jailbreak environment.",
+          "severity_default": "high",
+          "platforms": ["ios"],
+          "detection_vectors": [
+            "DCAppAttestService attestation verification",
+            "Assertion validation against server challenge",
+            "Receipt validation",
+            "Key attestation chain verification"
+          ]
+        }
+      ]
+    },
+    "CRYPTOSHIELD": {
+      "description": "Cryptographic security module. Monitors TLS connections, certificate pinning, and transport layer security to prevent MITM attacks and protocol downgrades.",
+      "threat_classes": [
+        {
+          "id": "TLS_DOWNGRADE",
+          "description": "A TLS protocol downgrade attack detected. The connection was forced to use a weaker TLS version (1.0, 1.1) or weaker cipher suites than the configured minimum.",
+          "severity_default": "high",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Negotiated TLS version inspection (require >= TLS 1.3)",
+            "Cipher suite strength validation",
+            "SCSV downgrade sentinel detection",
+            "SSL/TLS handshake analysis"
+          ]
+        },
+        {
+          "id": "CERT_PIN_FAILURE",
+          "description": "Certificate pinning validation failed. The server presented a certificate whose public key hash does not match any of the pinned values, indicating a potential man-in-the-middle attack.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "SHA-256 public key pin comparison (leaf certificate)",
+            "Backup pin validation (intermediate CA)",
+            "Certificate chain validation",
+            "Certificate transparency log verification"
+          ]
+        },
+        {
+          "id": "CLEARTEXT_TRAFFIC",
+          "description": "The application is sending or receiving data over an unencrypted HTTP connection for endpoints that should be HTTPS-only, exposing data to network-level eavesdropping.",
+          "severity_default": "high",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Network security config enforcement (Android)",
+            "ATS (App Transport Security) compliance (iOS)",
+            "Runtime HTTP connection detection",
+            "URL scheme validation for sensitive endpoints"
+          ]
+        }
+      ]
+    },
+    "AUTHSHIELD": {
+      "description": "Authentication security module. Monitors authentication flows for credential compromise, brute-force attempts, and replay attacks.",
+      "threat_classes": [
+        {
+          "id": "AUTH_FAILURE",
+          "description": "Authentication failure detected. Tracks consecutive failures within a time window to detect brute-force attacks. Escalates to BLOCK after exceeding the configured max_auth_failures threshold.",
+          "severity_default": "low",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Failed authentication attempt tracking",
+            "Failure rate analysis within time window",
+            "IP/device correlation for distributed brute-force",
+            "Credential pattern analysis (dictionary attack detection)"
+          ]
+        },
+        {
+          "id": "CREDENTIAL_COMPROMISED",
+          "description": "User credentials are detected in known breach databases (via k-anonymity hash prefix check) or credential stuffing patterns are identified.",
+          "severity_default": "high",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "HIBP k-anonymity API check (password hash prefix)",
+            "Credential stuffing velocity detection",
+            "Unusual authentication source analysis",
+            "Credential reuse pattern detection"
+          ]
+        },
+        {
+          "id": "REPLAY_ATTACK",
+          "description": "A replay attack detected: previously used authentication tokens, nonces, or signed requests are being resubmitted. Indicates token theft or session hijacking attempt.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Nonce uniqueness validation",
+            "Timestamp freshness check (clock skew tolerance)",
+            "Token reuse detection",
+            "Request signature replay detection",
+            "Session binding validation"
+          ]
+        }
+      ]
+    },
+    "BIOMETRICSHIELD": {
+      "description": "Biometric security module. Detects biometric presentation attacks (spoofing) and monitors behavioural biometric patterns for anomalies indicating unauthorized device use.",
+      "threat_classes": [
+        {
+          "id": "BIOMETRIC_SPOOF",
+          "description": "A biometric presentation attack (spoofing) detected. Fake fingerprints, printed face photos, 3D masks, or recorded voice samples used to bypass biometric authentication.",
+          "severity_default": "critical",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Liveness detection (blink, head movement, 3D depth)",
+            "Presentation attack detection (PAD) algorithms",
+            "BiometricPrompt crypto-object binding (Android)",
+            "LAContext evaluation with device owner authentication (iOS)",
+            "Sensor-level anti-spoofing signals"
+          ]
+        },
+        {
+          "id": "BEHAVIOURAL_ANOMALY",
+          "description": "Behavioural biometric analysis detected anomalous user interaction patterns. Typing rhythm, touch pressure, swipe velocity, device handling, and navigation patterns deviate significantly from the enrolled user profile.",
+          "severity_default": "medium",
+          "platforms": ["android", "ios"],
+          "detection_vectors": [
+            "Keystroke dynamics analysis (inter-key timing, dwell time)",
+            "Touch biometrics (pressure, contact area, swipe patterns)",
+            "Device motion analysis (accelerometer, gyroscope patterns)",
+            "Navigation behaviour profiling (app usage patterns)",
+            "On-device ML model inference with anomaly threshold"
+          ]
+        }
+      ]
+    }
+  }
+}

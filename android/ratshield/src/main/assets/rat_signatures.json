@@ -1,0 +1,172 @@
+[
+  {
+    "family_name": "SpyNote",
+    "package_patterns": [
+      "com.spynote.*",
+      "com.update.service.*",
+      "com.android.system.manager.*",
+      "com.system.update.service.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "accessibility_abuse",
+      "keylogger",
+      "screen_capture",
+      "sms_interception"
+    ],
+    "severity": "critical"
+  },
+  {
+    "family_name": "AndroRAT",
+    "package_patterns": [
+      "org.androrat.*",
+      "my.app.client.*",
+      "net.droidjack.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "c2_tcp",
+      "camera_access",
+      "microphone_access",
+      "location_tracking"
+    ],
+    "severity": "critical"
+  },
+  {
+    "family_name": "Cerberus",
+    "package_patterns": [
+      "com.updates.*",
+      "com.redmond.update.*",
+      "com.chrome.update.*",
+      "com.system.cerberus.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "accessibility_abuse",
+      "overlay_attack",
+      "sms_interception",
+      "device_admin_abuse"
+    ],
+    "severity": "critical"
+  },
+  {
+    "family_name": "Alien",
+    "package_patterns": [
+      "com.alien.*",
+      "com.secure.update.*",
+      "com.browser.update.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "accessibility_abuse",
+      "notification_interception",
+      "overlay_attack"
+    ],
+    "severity": "critical"
+  },
+  {
+    "family_name": "DroidJack",
+    "package_patterns": [
+      "net.droidjack.*",
+      "com.droidjack.*",
+      "com.sandroid.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "c2_tcp",
+      "camera_access",
+      "file_exfiltration",
+      "sms_interception"
+    ],
+    "severity": "critical"
+  },
+  {
+    "family_name": "GodFather",
+    "package_patterns": [
+      "com.godfather.*",
+      "com.security.update.*",
+      "com.protect.service.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "accessibility_abuse",
+      "overlay_attack",
+      "screen_recording",
+      "keylogger"
+    ],
+    "severity": "critical"
+  },
+  {
+    "family_name": "SpyC23",
+    "package_patterns": [
+      "com.spyc23.*",
+      "com.spyc23.chat.*",
+      "com.woochat.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "c2_tcp",
+      "camera_access",
+      "microphone_access",
+      "contact_exfiltration"
+    ],
+    "severity": "high"
+  },
+  {
+    "family_name": "AhMyth",
+    "package_patterns": [
+      "ahmyth.*",
+      "com.ahmyth.*",
+      "com.example.ahmyth.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "c2_tcp",
+      "camera_access",
+      "microphone_access",
+      "sms_interception",
+      "file_exfiltration"
+    ],
+    "severity": "critical"
+  },
+  {
+    "family_name": "GenericRAT",
+    "package_patterns": [
+      "com.example.rat.*",
+      "com.example.trojan.*",
+      "com.example.backdoor.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "c2_tcp",
+      "accessibility_abuse"
+    ],
+    "severity": "high"
+  },
+  {
+    "family_name": "Gigabud",
+    "package_patterns": [
+      "com.gigabud.*",
+      "com.flysmiles.*",
+      "com.srilankan.flysmiles.*",
+      "com.airline.promotion.*",
+      "com.thai.lionair.*",
+      "com.thailionair.promo.*",
+      "com.loan.qualify.*",
+      "com.airline.loyalty.*",
+      "com.gigabud.loader.*",
+      "com.gigabud.installer.*"
+    ],
+    "cert_hashes": [],
+    "detection_vectors": [
+      "accessibility_abuse",
+      "screen_recording",
+      "sms_interception",
+      "c2_tcp",
+      "on_device_fraud",
+      "keylogger",
+      "notification_interception"
+    ],
+    "severity": "critical"
+  }
+]

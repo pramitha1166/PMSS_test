@@ -1,0 +1,74 @@
+server:
+  port: 8084
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: pmss-attestation-verifier
+
+  datasource:
+    url: jdbc:h2:mem:pmss_attestation;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+  h2:
+    console:
+      enabled: false
+
+  cache:
+    type: caffeine
+
+# PMSS Attestation Verifier Configuration
+pmss:
+  attestation:
+    api-key: ${PMSS_API_KEY:dev-api-key-change-in-production}
+
+    # Google Play Integrity API configuration
+    google:
+      project-number: ${GOOGLE_CLOUD_PROJECT_NUMBER:}
+      application-credentials-path: ${GOOGLE_APPLICATION_CREDENTIALS:}
+      decryption-key: ${PLAY_INTEGRITY_DECRYPTION_KEY:}
+      verification-key: ${PLAY_INTEGRITY_VERIFICATION_KEY:}
+      api-url: https://playintegrity.googleapis.com/v1
+      verdict-ttl-minutes: 60
+      connect-timeout-ms: 5000
+      read-timeout-ms: 10000
+
+    # Apple App Attest configuration
+    apple:
+      app-id: ${APPLE_APP_ID:}
+      team-id: ${APPLE_TEAM_ID:}
+      key-id: ${APPLE_AUTH_KEY_ID:}
+      auth-key-path: ${APPLE_AUTH_KEY_PATH:}
+      environment: ${APPLE_ATTEST_ENV:production}
+      attest-root-ca-url: https://www.apple.com/certificateauthority/Apple_App_Attestation_Root_CA.pem
+      device-check-api-url: https://api.devicecheck.apple.com/v1
+      connect-timeout-ms: 5000
+      read-timeout-ms: 10000
+
+    # Caching configuration
+    cache:
+      verdict-max-size: 10000
+      verdict-ttl-minutes: 60
+      credential-max-size: 50000
+      credential-ttl-minutes: 1440
+
+  security:
+    api-key-header: X-PMSS-API-Key
+
+logging:
+  level:
+    lk.paymedia.pmss: DEBUG
+    org.springframework.security: INFO
+    reactor.netty: INFO

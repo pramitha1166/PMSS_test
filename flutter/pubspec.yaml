@@ -1,0 +1,27 @@
+name: pmss
+description: PayMedia Mobile Security Suite - Flutter plugin wrapping native PMSS SDKs for comprehensive mobile app security.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.1.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: lk.paymedia.pmss.flutter
+        pluginClass: PMSSFlutterPlugin
+      ios:
+        pluginClass: PMSSFlutterPlugin

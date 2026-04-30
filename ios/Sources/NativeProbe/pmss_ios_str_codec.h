@@ -1,0 +1,77 @@
+/*
+ * Copyright (c) 2025 PayMedia (Pvt) Ltd. All rights reserved.
+ * PMSS - PayMedia Mobile Security Suite
+ *
+ * XOR string obfuscation for iOS native jailbreak detection.
+ * Uses a different seed from the Android StringObfuscator.
+ */
+
+#ifndef PMSS_IOS_STR_CODEC_H
+#define PMSS_IOS_STR_CODEC_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+enum {
+    S_IOS_CYDIA_APP = 0,
+    S_IOS_SILEO_APP,
+    S_IOS_ZEBRA_APP,
+    S_IOS_INSTALLER_APP,
+    S_IOS_SUBSTRATE,
+    S_IOS_SUBSTITUTE,
+    S_IOS_LIBHOOKER,
+    S_IOS_TWEAKINJECT,
+    S_IOS_SSHD,
+    S_IOS_BASH,
+    S_IOS_SSH,
+    S_IOS_APT_DIR,
+    S_IOS_DPKG_DIR,
+    S_IOS_DPKG_STATUS,
+    S_IOS_CYDIA_VAR,
+    S_IOS_VAR_STASH,
+    S_IOS_APT_SOURCES,
+    S_IOS_FRIDA_SBIN,
+    S_IOS_FRIDA_BIN,
+    S_IOS_FRIDA_LOCAL,
+    S_IOS_FSTAB,
+    S_IOS_SYSLOG,
+    S_IOS_CYCRIPT,
+    S_IOS_JBLIB,
+    S_IOS_BINPACK,
+    S_IOS_UNDECIMUS,
+    S_IOS_ROOTLESSJB_LIB,
+    S_IOS_TWEAK_SUPPORT,
+    S_IOS_SYM_RINGTONES,
+    S_IOS_SYM_WALLPAPER,
+    S_IOS_SYM_INCLUDE,
+    S_IOS_SYM_LIBEXEC,
+    S_IOS_PAT_SUBSTRATE,
+    S_IOS_PAT_SUBSTITUTE,
+    S_IOS_PAT_LIBHOOKER,
+    S_IOS_PAT_TWEAKINJECT,
+    S_IOS_PAT_CYNJECT,
+    S_IOS_PAT_FRIDA,
+    S_IOS_PAT_FRIDAGADGET,
+    S_IOS_PAT_SHADOW,
+    S_IOS_PAT_ABYPASS,
+    S_IOS_PAT_LIBERTY,
+    S_IOS_PAT_CHOICY,
+    S_IOS_PAT_SSLKILL,
+    S_IOS_SYM_MSHOOKFN,
+    S_IOS_SYM_MSHOOKMSG,
+    S_IOS_SYM_SUBHOOKFN,
+    S_IOS_SYM_LHHOOKFN,
+    S_IOS_SYM_FRIDAMAIN,
+    S_IOS_SYM_GUMSCRIPT,
+    S_IOS_ENV_DYLD_INSERT,
+    S_IOS_ENV_MSSAFEMODE,
+    S_IOS_PAT_RW_COMMA,
+    S_IOS_SANDBOX_TEST,
+    S_IOS_LIBSYS_KERNEL,
+    S_IOS_SYM_STAT,
+    S_IOS_COUNT
+};
+
+const char* ios_sc_get(int id);
+
+#endif /* PMSS_IOS_STR_CODEC_H */

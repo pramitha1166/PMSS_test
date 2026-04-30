@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paymedia.lk/pmss/schemas/security-event.schema.json",
+  "title": "PMSS Security Event",
+  "description": "Canonical schema for all security events emitted by PMSS SDK modules. Every ThreatEvent across all modules conforms to this schema before transmission to the backend.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "timestamp",
+    "schema_version",
+    "app_id",
+    "device_hash",
+    "session_hash",
+    "module",
+    "threat_class",
+    "severity",
+    "action_taken",
+    "os_platform",
+    "os_version",
+    "sdk_version",
+    "risk_score",
+    "hmac_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique event identifier. Must be a UUID v4 generated client-side at the time of event creation.",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "examples": ["a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of when the event was detected on-device. Must include timezone designator (Z or +00:00).",
+      "examples": ["2025-06-15T08:30:00.000Z"]
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 2,
+      "description": "Schema version number. Current version is 2. Used for backward-compatible evolution of the event format."
+    },
+    "app_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[a-zA-Z0-9._-]+$",
+      "description": "Unique identifier for the integrating application. Assigned during onboarding. Typically the application's package name or bundle identifier.",
+      "examples": ["lk.paymedia.customer.app"]
+    },
+    "device_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 hash of the device fingerprint concatenated with a per-installation salt. Computed as SHA-256(deviceFingerprint + salt). The raw device fingerprint never leaves the device.",
+      "examples": ["e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"]
+    },
+    "session_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 hash of the current session token. Computed as SHA-256(sessionToken). The raw session token never leaves the device.",
+      "examples": ["d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"]
+    },
+    "module": {
+      "type": "string",
+      "enum": [
+        "APPSHIELD",
+        "OVERLAYSHIELD",
+        "RATSHIELD",
+        "DEVICESHIELD",
+        "CRYPTOSHIELD",
+        "AUTHSHIELD",
+        "BIOMETRICSHIELD"
+      ],
+      "description": "Identifier of the PMSS module that detected the threat and generated this event."
+    },
+    "threat_class": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Canonical threat classification string identifying the specific type of threat detected. Must be one of the values defined in threat-classes.json for the corresponding module.",
+      "examples": [
+        "FRIDA_DETECTED",
+        "KNOWN_RAT_INSTALLED",
+        "OVERLAY_DETECTED",
+        "ROOT_DETECTED",
+        "TLS_DOWNGRADE",
+        "BIOMETRIC_SPOOF"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["info", "low", "medium", "high", "critical"],
+      "description": "Severity level of the detected threat. Determined by a combination of threat class defaults and policy configuration. Levels: info (telemetry/diagnostic), low (minor risk), medium (moderate risk requiring attention), high (significant risk requiring action), critical (immediate risk requiring termination or blocking)."
+    },
+    "action_taken": {
+      "type": "string",
+      "enum": ["ALLOW", "REPORT", "WARN", "BLOCK", "KILL"],
+      "description": "The policy action that was applied in response to the detected threat. Actions in ascending severity: ALLOW (permit, no effect), REPORT (permit, send silently), WARN (non-blocking user warning), BLOCK (block specific operation), KILL (terminate application)."
+    },
+    "os_platform": {
+      "type": "string",
+      "enum": ["android", "ios"],
+      "description": "Mobile operating system platform where the event was detected."
+    },
+    "os_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "description": "Operating system version string. For Android, the API level and version name (e.g., '14 (API 34)'). For iOS, the version number (e.g., '17.4.1').",
+      "examples": ["14 (API 34)", "17.4.1"]
+    },
+    "sdk_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.]+)?$",
+      "description": "Semantic version of the PMSS SDK that generated this event. Follows SemVer 2.0 format.",
+      "examples": ["1.0.0", "2.1.0-beta.1"]
+    },
+    "offender_pkg": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Package name or bundle identifier of the application identified as the threat source. Optional; only populated when a specific offending application is identified (e.g., a known RAT app, an overlay-drawing app).",
+      "examples": ["com.malicious.rat.app", "com.suspicious.overlay"]
+    },
+    "risk_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Composite risk score from 0 (no risk) to 100 (maximum risk). Computed by the PolicyEngine based on threat class severity, device trust score, and session context. Used for threshold-based policy decisions (e.g., step-up authentication at score >= 65)."
+    },
+    "hmac_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "HMAC-SHA256 signature of the event payload for integrity verification. Computed over canonical JSON (sorted keys, no whitespace) of all fields except this one, using the per-app_id HMAC key. Backend validates this signature on ingest and rejects events with invalid signatures."
+    }
+  },
+  "$defs": {
+    "module_enum": {
+      "description": "Reference definition for the set of PMSS shield modules.",
+      "type": "string",
+      "enum": [
+        "APPSHIELD",
+        "OVERLAYSHIELD",
+        "RATSHIELD",
+        "DEVICESHIELD",
+        "CRYPTOSHIELD",
+        "AUTHSHIELD",
+        "BIOMETRICSHIELD"
+      ]
+    },
+    "severity_enum": {
+      "description": "Reference definition for threat severity levels in ascending order.",
+      "type": "string",
+      "enum": ["info", "low", "medium", "high", "critical"]
+    },
+    "action_enum": {
+      "description": "Reference definition for policy actions in ascending severity.",
+      "type": "string",
+      "enum": ["ALLOW", "REPORT", "WARN", "BLOCK", "KILL"]
+    }
+  }
+}

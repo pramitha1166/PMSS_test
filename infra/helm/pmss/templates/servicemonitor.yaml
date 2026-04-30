@@ -1,0 +1,26 @@
+{{- if .Values.monitoring.serviceMonitor.enabled }}
+{{- range $key, $svc := .Values.services }}
+{{- if and $svc.enabled (ne $svc.name "admin-console") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $.Release.Name }}-{{ $svc.name }}
+  namespace: {{ $.Values.monitoring.serviceMonitor.namespace }}
+  labels:
+    {{- include "pmss.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $svc.name }}
+spec:
+  namespaceSelector:
+    matchNames: [ {{ $.Release.Namespace | quote }} ]
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: {{ $svc.name }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: {{ $.Values.monitoring.serviceMonitor.interval }}
+{{- end }}
+{{- end }}
+{{- end }}

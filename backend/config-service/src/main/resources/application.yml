@@ -1,0 +1,73 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: pmss-config-service
+
+  datasource:
+    url: jdbc:h2:mem:pmss_config;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 5
+          min-idle: 2
+
+  h2:
+    console:
+      enabled: false
+
+# PMSS Configuration
+pmss:
+  # Cache provider: `caffeine` (default, in-process) or `redis` (opt-in for
+  # banks that already run a Redis cluster). Redis requires the
+  # spring.data.redis.* settings above to point at a reachable instance.
+  cache:
+    provider: ${PMSS_CACHE_PROVIDER:caffeine}
+
+  config:
+    hmac-key: ${PMSS_HMAC_KEY:default-dev-key-change-in-production}
+    # TTL for the `policies` cache (minutes). Default tuned for Caffeine;
+    # when using Redis, override via pmss.config.policy-cache-ttl-minutes.
+    policy-cache-ttl-minutes: 5
+    cert-pin-cache-ttl-minutes: 30
+    api-key: ${PMSS_API_KEY:dev-api-key-change-in-production}
+
+  config-signing:
+    # ECDSA P-256 private key used to sign outbound policy responses
+    # verified by the SDK against its embedded public key (F3).
+    key-path: ${PMSS_CONFIG_SIGNING_KEY_PATH:/var/lib/pmss/config-signing-key.pem}
+
+  security:
+    api-key-header: X-PMSS-API-Key
+
+  console:
+    jwks-uri: ${PMSS_CONSOLE_JWKS_URI:http://console-api:8086/.well-known/jwks.json}
+
+  jwt:
+    issuer: ${PMSS_JWT_ISSUER:pmss.paymedia.lk}
+
+logging:
+  level:
+    lk.paymedia.pmss: DEBUG
+    org.springframework.security: INFO

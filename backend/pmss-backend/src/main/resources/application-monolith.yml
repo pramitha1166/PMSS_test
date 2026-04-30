@@ -1,0 +1,23 @@
+# Monolith-specific overrides. Activated by `--spring.profiles.active=monolith`.
+# Keep this file minimal; the canonical config lives in application.yml.
+
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  jpa:
+    open-in-view: false
+
+# Health-endpoint grouping: liveness/readiness across all merged services.
+# Redis is intentionally excluded from readiness: Caffeine is the default
+# cache provider, so a missing/slow Redis must not fail pod readiness.
+# Banks running Redis (pmss.cache.provider=redis) should add `redis` back
+# via a deployment-specific override.
+management:
+  endpoint:
+    health:
+      group:
+        liveness:
+          include: livenessState,ping
+        readiness:
+          include: readinessState,db

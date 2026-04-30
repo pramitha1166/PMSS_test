@@ -1,0 +1,204 @@
+groups:
+  # ========================================
+  # Event Ingestion Alerts
+  # ========================================
+  - name: pmss_event_ingestion
+    interval: 30s
+    rules:
+      - alert: HighEventIngestionFailureRate
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="pmss-event-bus", uri="/api/v1/events", status=~"5.."}[5m]))
+            /
+            sum(rate(http_server_requests_seconds_count{job="pmss-event-bus", uri="/api/v1/events"}[5m]))
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: event-bus
+        annotations:
+          summary: "High event ingestion failure rate"
+          description: >
+            Event ingestion failure rate is {{ $value | humanizePercentage }}
+            (threshold: 5%). This may indicate issues with the event pipeline,
+            database connectivity, or schema validation failures.
+          runbook_url: "https://wiki.paymedia.lk/runbooks/event-ingestion-failure"
+
+      - alert: EventIngestionLatencyHigh
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_server_requests_seconds_bucket{job="pmss-event-bus", uri="/api/v1/events"}[5m])) by (le)
+          ) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+          service: event-bus
+        annotations:
+          summary: "Event ingestion p99 latency is high"
+          description: >
+            Event ingestion p99 latency is {{ $value | humanizeDuration }}
+            (threshold: 1s). Check database and Kafka performance.
+
+  # ========================================
+  # Auth Server Alerts
+  # ========================================
+  - name: pmss_auth_server
+    interval: 30s
+    rules:
+      - alert: AuthServerHighResponseTime
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_server_requests_seconds_bucket{job="pmss-auth-server"}[5m])) by (le)
+          ) > 0.5
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: auth-server
+        annotations:
+          summary: "Auth server p99 response time exceeds 500ms"
+          description: >
+            Auth server p99 response time is {{ $value | humanizeDuration }}
+            (threshold: 500ms). This impacts SDK initialization and token
+            refresh flows across all mobile clients.
+          runbook_url: "https://wiki.paymedia.lk/runbooks/auth-server-latency"
+
+      - alert: AuthServerHighErrorRate
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="pmss-auth-server", status=~"5.."}[5m]))
+            /
+            sum(rate(http_server_requests_seconds_count{job="pmss-auth-server"}[5m]))
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: auth-server
+        annotations:
+          summary: "Auth server error rate is high"
+          description: >
+            Auth server error rate is {{ $value | humanizePercentage }}
+            (threshold: 5%). Check logs and database connectivity.
+
+  # ========================================
+  # Kafka Consumer Lag Alerts
+  # ========================================
+  - name: pmss_kafka
+    interval: 30s
+    rules:
+      - alert: KafkaConsumerLagHigh
+        expr: |
+          sum by (group) (kafka_consumer_lag_sum) > 10000
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+          service: kafka
+        annotations:
+          summary: "Kafka consumer lag is high"
+          description: >
+            Kafka consumer group {{ $labels.group }} has a lag of {{ $value }}
+            messages (threshold: 10000). Consumers may not be keeping up with
+            the event production rate. Consider scaling consumer instances.
+          runbook_url: "https://wiki.paymedia.lk/runbooks/kafka-consumer-lag"
+
+      - alert: KafkaConsumerLagCritical
+        expr: |
+          sum by (group) (kafka_consumer_lag_sum) > 100000
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          service: kafka
+        annotations:
+          summary: "Kafka consumer lag is critically high"
+          description: >
+            Kafka consumer group {{ $labels.group }} has a lag of {{ $value }}
+            messages (threshold: 100000). Immediate investigation required.
+
+  # ========================================
+  # Service Health Alerts
+  # ========================================
+  - name: pmss_service_health
+    interval: 15s
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "PMSS service {{ $labels.job }} is down"
+          description: >
+            Service {{ $labels.job }} at {{ $labels.instance }} has been down
+            for more than 2 minutes. Check container health and restart logs.
+          runbook_url: "https://wiki.paymedia.lk/runbooks/service-down"
+
+      - alert: ServiceHighMemoryUsage
+        expr: |
+          jvm_memory_used_bytes{area="heap"}
+          /
+          jvm_memory_max_bytes{area="heap"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "High JVM heap usage on {{ $labels.job }}"
+          description: >
+            JVM heap usage is at {{ $value | humanizePercentage }} on
+            {{ $labels.job }} ({{ $labels.instance }}). Consider increasing
+            heap size or investigating memory leaks.
+
+      - alert: ServiceHighCPU
+        expr: |
+          rate(process_cpu_seconds_total[5m]) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "High CPU usage on {{ $labels.job }}"
+          description: >
+            CPU usage is {{ $value | humanizePercentage }} on {{ $labels.job }}
+            ({{ $labels.instance }}).
+
+  # ========================================
+  # Database Alerts
+  # ========================================
+  - name: pmss_database
+    interval: 30s
+    rules:
+      - alert: DatabaseConnectionPoolExhausted
+        expr: |
+          hikaricp_connections_active
+          /
+          hikaricp_connections_max > 0.9
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Database connection pool nearly exhausted on {{ $labels.job }}"
+          description: >
+            HikariCP active connections are at {{ $value | humanizePercentage }}
+            of max capacity on {{ $labels.job }}. Queries may start timing out.
+
+      - alert: DatabaseSlowQueries
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(spring_data_repository_invocations_seconds_bucket[5m])) by (le, job)
+          ) > 2.0
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Slow database queries on {{ $labels.job }}"
+          description: >
+            Database query p99 latency is {{ $value | humanizeDuration }}
+            on {{ $labels.job }} (threshold: 2s).

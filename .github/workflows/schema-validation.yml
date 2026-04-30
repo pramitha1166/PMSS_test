@@ -1,0 +1,178 @@
+name: Schema Validation
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'shared/schemas/**'
+      - '.github/workflows/schema-validation.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'shared/schemas/**'
+      - '.github/workflows/schema-validation.yml'
+
+concurrency:
+  group: schema-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: JSON Schema Syntax Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install JSON Schema validator
+        run: npm install -g ajv-cli ajv-formats
+
+      - name: Validate all schemas
+        run: |
+          echo "=== Validating JSON Schema files ==="
+          ERRORS=0
+          for schema_file in shared/schemas/*.schema.json; do
+            echo "Validating: $schema_file"
+            if ajv compile -s "$schema_file" --spec=draft2020 -c ajv-formats 2>&1; then
+              echo "  PASS: $schema_file"
+            else
+              echo "  FAIL: $schema_file"
+              ERRORS=$((ERRORS + 1))
+            fi
+          done
+
+          if [ "$ERRORS" -gt 0 ]; then
+            echo ""
+            echo "FAILED: $ERRORS schema(s) have validation errors."
+            exit 1
+          fi
+
+          echo ""
+          echo "All schemas validated successfully."
+
+      - name: Validate sample data against schemas
+        run: |
+          if [ -d "shared/schemas/examples" ]; then
+            echo "=== Validating example data against schemas ==="
+            for example_file in shared/schemas/examples/*.json; do
+              schema_name=$(basename "$example_file" | sed 's/-example.*/.schema.json/')
+              schema_path="shared/schemas/$schema_name"
+              if [ -f "$schema_path" ]; then
+                echo "Validating $example_file against $schema_path"
+                ajv validate -s "$schema_path" -d "$example_file" --spec=draft2020 -c ajv-formats
+              fi
+            done
+          else
+            echo "No example data directory found; skipping sample validation."
+          fi
+
+  backward-compat:
+    name: Backward Compatibility Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          path: pr
+
+      - name: Checkout base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          path: base
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install jsonschema
+        run: pip install jsonschema
+
+      - name: Check backward compatibility
+        run: |
+          cat << 'SCRIPT' > check_compat.py
+          #!/usr/bin/env python3
+          """Check that no required fields have been removed from JSON schemas."""
+
+          import json
+          import sys
+          from pathlib import Path
+
+          def get_required_fields(schema_path: Path) -> dict[str, set[str]]:
+              """Extract required fields from a JSON Schema, including nested definitions."""
+              if not schema_path.exists():
+                  return {}
+
+              with open(schema_path) as f:
+                  schema = json.load(f)
+
+              results = {}
+
+              def extract_required(obj: dict, prefix: str = "root") -> None:
+                  if isinstance(obj, dict):
+                      if "required" in obj and isinstance(obj["required"], list):
+                          results[prefix] = set(obj["required"])
+                      if "properties" in obj:
+                          for prop_name, prop_def in obj["properties"].items():
+                              extract_required(prop_def, f"{prefix}.{prop_name}")
+                      for key in ("$defs", "definitions"):
+                          if key in obj:
+                              for def_name, def_schema in obj[key].items():
+                                  extract_required(def_schema, f"$defs.{def_name}")
+
+              extract_required(schema)
+              return results
+
+          def main() -> int:
+              base_dir = Path("base/shared/schemas")
+              pr_dir = Path("pr/shared/schemas")
+
+              if not base_dir.exists():
+                  print("No base schemas found; skipping backward compat check.")
+                  return 0
+
+              errors = []
+
+              for base_schema in sorted(base_dir.glob("*.schema.json")):
+                  pr_schema = pr_dir / base_schema.name
+                  if not pr_schema.exists():
+                      errors.append(f"REMOVED: Schema file '{base_schema.name}' was deleted.")
+                      continue
+
+                  base_required = get_required_fields(base_schema)
+                  pr_required = get_required_fields(pr_schema)
+
+                  for context, base_fields in base_required.items():
+                      pr_fields = pr_required.get(context, set())
+                      removed = base_fields - pr_fields
+                      if removed:
+                          errors.append(
+                              f"BREAKING: '{base_schema.name}' [{context}] removed required field(s): "
+                              f"{', '.join(sorted(removed))}"
+                          )
+
+              if errors:
+                  print("=== Backward Compatibility FAILED ===")
+                  for error in errors:
+                      print(f"  - {error}")
+                  print("")
+                  print("Required fields must not be removed from existing schemas.")
+                  print("If this is intentional, bump schema_version and get reviewer approval.")
+                  return 1
+
+              print("=== Backward Compatibility Check PASSED ===")
+              print("No required fields were removed from any schema.")
+              return 0
+
+          if __name__ == "__main__":
+              sys.exit(main())
+          SCRIPT
+
+          python3 check_compat.py

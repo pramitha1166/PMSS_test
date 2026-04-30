@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2024 PayMedia (Pvt) Ltd. All rights reserved.
+  PMSS - PayMedia Mobile Security Suite
+
+  AppShield module manifest. As a library module, this manifest
+  is merged into the consuming application's manifest at build time.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      INTERNET permission is required for the Frida port scan check.
+      The SDK core module already declares this permission, but it is
+      listed here for clarity and to ensure it is available even if
+      AppShield is used independently.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+</manifest>

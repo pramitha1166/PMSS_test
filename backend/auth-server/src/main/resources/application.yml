@@ -1,0 +1,69 @@
+server:
+  port: 8083
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: pmss-auth-server
+
+  datasource:
+    url: jdbc:h2:mem:pmss_auth;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+  h2:
+    console:
+      enabled: false
+
+# PMSS Auth Server Configuration
+pmss:
+  auth:
+    api-key: ${PMSS_API_KEY:dev-api-key-change-in-production}
+    hmac-key: ${PMSS_HMAC_KEY:default-dev-key-change-in-production}
+
+    # FIDO2 Relying Party configuration
+    fido:
+      rp-id: ${PMSS_FIDO_RP_ID:paymedia.lk}
+      rp-name: ${PMSS_FIDO_RP_NAME:PayMedia Security Suite}
+      origin: ${PMSS_FIDO_ORIGIN:https://paymedia.lk}
+      attestation-conveyance: direct
+      user-verification: preferred
+      timeout-ms: 60000
+
+    # TOTP configuration
+    totp:
+      issuer: ${PMSS_TOTP_ISSUER:PayMedia PMSS}
+      digits: 6
+      period-seconds: 30
+      algorithm: SHA1
+      secret-length-bytes: 20
+      tolerance-steps: 1
+
+    # Push notification configuration
+    push:
+      firebase-config-path: ${PMSS_FIREBASE_CONFIG_PATH:}
+      challenge-expiry-seconds: 120
+
+    # Cronto configuration
+    cronto:
+      qr-size: 300
+      challenge-expiry-seconds: 300
+
+  security:
+    api-key-header: X-PMSS-API-Key
+
+logging:
+  level:
+    lk.paymedia.pmss: DEBUG
+    org.springframework.security: INFO

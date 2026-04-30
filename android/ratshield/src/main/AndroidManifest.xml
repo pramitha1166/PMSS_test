@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2024 PayMedia (Pvt) Ltd. All rights reserved.
+  ~ PMSS - PayMedia Mobile Security Suite
+  ~
+  ~ AndroidManifest for the RATShield module.
+  ~ This library module requires QUERY_ALL_PACKAGES to scan installed
+  ~ applications for known RAT signatures and suspicious permission
+  ~ profiles.
+  -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Required to enumerate installed packages for RAT signature matching -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+</manifest>

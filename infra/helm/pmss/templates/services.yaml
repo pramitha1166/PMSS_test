@@ -1,0 +1,22 @@
+{{- range $key, $svc := .Values.services }}
+{{- if $svc.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $svc.name }}
+  labels:
+    {{- include "pmss.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $svc.name }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ $svc.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "pmss.selectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $svc.name }}
+{{- end }}
+{{- end }}

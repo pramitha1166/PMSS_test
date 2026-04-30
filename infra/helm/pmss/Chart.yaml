@@ -1,0 +1,16 @@
+apiVersion: v2
+name: pmss
+description: PayMedia Mobile Security Suite - on-prem Helm chart for bank ops teams
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - security
+  - mobile
+  - fraud-prevention
+  - banking
+maintainers:
+  - name: PayMedia Platform Engineering
+    email: platform@paymedia.lk
+sources:
+  - https://github.com/paymedia/pmss

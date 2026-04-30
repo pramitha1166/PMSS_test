@@ -1,0 +1,58 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: pmss-console-api
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:pmss-console;DB_CLOSE_DELAY=-1}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.h2.Driver}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: ${SPRING_JPA_DIALECT:org.hibernate.dialect.H2Dialect}
+        format_sql: true
+
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# PMSS Console Configuration
+pmss:
+  jwt:
+    key-id: ${PMSS_JWT_KEY_ID:pmss-signing-key-v1}
+    signing-key-path: ${PMSS_JWT_SIGNING_KEY_PATH:/var/lib/pmss/jwt-signing-key.pem}
+  console:
+    token:
+      key-id: pmss-signing-key-v1
+      validity-days: 365
+    jwt:
+      secret: ${PMSS_JWT_SECRET:pmss-console-jwt-secret-change-in-production-min-32-chars!!}
+      expiry-hours: ${PMSS_JWT_EXPIRY_HOURS:24}
+    config-url:
+      sandbox: ${PMSS_CONFIG_URL_SANDBOX:http://localhost:8081}
+      staging: ${PMSS_CONFIG_URL_STAGING:http://localhost:8081}
+      prod: ${PMSS_CONFIG_URL_PROD:http://localhost:8081}
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when-authorized

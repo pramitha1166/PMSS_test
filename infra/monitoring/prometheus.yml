@@ -1,0 +1,95 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+
+rule_files:
+  - "alerting-rules.yml"
+
+scrape_configs:
+  # ========================================
+  # Prometheus self-monitoring
+  # ========================================
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          service: "prometheus"
+
+  # ========================================
+  # PMSS Backend Services
+  # ========================================
+  - job_name: "pmss-config-service"
+    metrics_path: "/actuator/prometheus"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["config-service:8081"]
+        labels:
+          service: "config-service"
+          component: "backend"
+
+  - job_name: "pmss-event-bus"
+    metrics_path: "/actuator/prometheus"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["event-bus:8082"]
+        labels:
+          service: "event-bus"
+          component: "backend"
+
+  - job_name: "pmss-auth-server"
+    metrics_path: "/actuator/prometheus"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["auth-server:8083"]
+        labels:
+          service: "auth-server"
+          component: "backend"
+
+  - job_name: "pmss-attestation-verifier"
+    metrics_path: "/actuator/prometheus"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["attestation-verifier:8084"]
+        labels:
+          service: "attestation-verifier"
+          component: "backend"
+
+  - job_name: "pmss-behavioural-analytics"
+    metrics_path: "/actuator/prometheus"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["behavioural-analytics:8085"]
+        labels:
+          service: "behavioural-analytics"
+          component: "backend"
+
+  - job_name: "pmss-console-api"
+    metrics_path: "/actuator/prometheus"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["console-api:8086"]
+        labels:
+          service: "console-api"
+          component: "backend"
+
+  - job_name: "pmss-rat-signature-updater"
+    metrics_path: "/actuator/prometheus"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["rat-signature-updater:8087"]
+        labels:
+          service: "rat-signature-updater"
+          component: "backend"
+
+  # ========================================
+  # ML API Service
+  # ========================================
+  - job_name: "pmss-ml-api"
+    metrics_path: "/metrics"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["ml-api:8090"]
+        labels:
+          service: "ml-api"
+          component: "ml"

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMSS Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',sans-serif; background:#0B1120; color:#E2E8F0; min-height:100vh; }
+  body::before { content:''; position:fixed; top:-50%; left:-50%; width:200%; height:200%;
+    background: radial-gradient(circle at 30% 40%, rgba(59,130,246,0.08) 0%, transparent 50%),
+                radial-gradient(circle at 70% 60%, rgba(139,92,246,0.06) 0%, transparent 50%);
+    animation: bg 20s ease-in-out infinite; z-index:0; }
+  @keyframes bg { 0%,100%{transform:translate(0,0)} 50%{transform:translate(2%,-1%)} }
+  .c { position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:40px 20px; }
+
+  /* Header */
+  .hdr { text-align:center; margin-bottom:50px; }
+  .hdr .badge { display:inline-block; padding:5px 14px; background:rgba(59,130,246,0.15);
+    border:1px solid rgba(59,130,246,0.3); border-radius:20px; font-size:11px; font-weight:600;
+    color:#60A5FA; letter-spacing:1.5px; text-transform:uppercase; margin-bottom:14px; }
+  .hdr h1 { font-size:44px; font-weight:900;
+    background:linear-gradient(135deg,#FFF 0%,#60A5FA 50%,#A78BFA 100%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .hdr p { font-size:16px; color:#94A3B8; font-weight:300; margin-top:6px; }
+
+  /* Section */
+  .sec { display:flex; align-items:center; gap:10px; margin:40px 0 18px; }
+  .sec .ic { width:36px; height:36px; border-radius:9px; display:flex; align-items:center;
+    justify-content:center; font-size:16px; }
+  .sec h2 { font-size:20px; font-weight:700; }
+  .sec .ln { flex:1; height:1px; background:linear-gradient(90deg,rgba(148,163,184,0.3),transparent); }
+
+  /* Cards */
+  .row { display:flex; gap:14px; flex-wrap:wrap; }
+  .cd { background:rgba(30,41,59,0.7); backdrop-filter:blur(20px); border:1px solid rgba(148,163,184,0.1);
+    border-radius:14px; padding:18px; flex:1; min-width:190px; transition:all 0.3s; position:relative; overflow:hidden; }
+  .cd:hover { border-color:rgba(59,130,246,0.4); transform:translateY(-2px); box-shadow:0 8px 32px rgba(59,130,246,0.1); }
+  .cd::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; border-radius:14px 14px 0 0; }
+  .cd.bl::before{background:linear-gradient(90deg,#3B82F6,#60A5FA)}
+  .cd.pu::before{background:linear-gradient(90deg,#8B5CF6,#A78BFA)}
+  .cd.gn::before{background:linear-gradient(90deg,#10B981,#34D399)}
+  .cd.or::before{background:linear-gradient(90deg,#F59E0B,#FBBF24)}
+  .cd.rd::before{background:linear-gradient(90deg,#EF4444,#F87171)}
+  .cd.pk::before{background:linear-gradient(90deg,#EC4899,#F472B6)}
+  .cd h3 { font-size:14px; font-weight:700; margin-bottom:2px; }
+  .cd .pt { font-size:11px; font-weight:600; color:#60A5FA; margin-bottom:6px; font-family:monospace; }
+  .cd .ds { font-size:11px; color:#94A3B8; line-height:1.5; }
+  .tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .tag { font-size:9px; padding:2px 7px; border-radius:4px; background:rgba(148,163,184,0.1); color:#94A3B8; font-weight:500; }
+
+  /* Modules grid */
+  .mg { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:6px; margin-top:10px;
+    background:rgba(30,41,59,0.5); border:1px solid rgba(148,163,184,0.06); border-radius:10px; padding:12px; }
+  .md { background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.06); border-radius:6px;
+    padding:6px 8px; font-size:10px; font-weight:500; color:#CBD5E1; display:flex; align-items:center; gap:5px; }
+  .dt { width:5px; height:5px; border-radius:50%; flex-shrink:0; }
+
+  /* Flow diagram */
+  .fl { background:rgba(30,41,59,0.4); border:1px solid rgba(148,163,184,0.08); border-radius:14px; padding:24px; margin:16px 0; }
+  .fl h4 { font-size:13px; font-weight:600; margin-bottom:14px; }
+  .fs { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+  .st { text-align:center; flex:1; min-width:100px; }
+  .st .sn { width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,#3B82F6,#8B5CF6);
+    display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:white; margin-bottom:6px; }
+  .st h5 { font-size:12px; font-weight:600; color:#E2E8F0; }
+  .st p { font-size:10px; color:#64748B; line-height:1.3; }
+  .fc { color:#475569; font-size:18px; flex-shrink:0; }
+
+  /* Ingress */
+  .ig { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; text-align:center; }
+  .ig div { border-radius:6px; padding:8px 4px; font-size:9px; }
+
+  /* Infra */
+  .ir { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .ic2 { background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.06); border-radius:10px;
+    padding:12px; text-align:center; }
+  .ic2 .em { font-size:22px; margin-bottom:6px; }
+  .ic2 h4 { font-size:12px; font-weight:600; }
+  .ic2 .v { font-size:10px; color:#64748B; }
+  .ic2 .p { font-size:10px; color:#60A5FA; font-family:monospace; margin-top:2px; }
+
+  /* Hosting */
+  .hg { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px; }
+  .hc { background:rgba(30,41,59,0.5); border:1px solid rgba(148,163,184,0.08); border-radius:12px; padding:18px; }
+  .hc h4 { font-size:13px; font-weight:700; margin-bottom:10px; }
+  .hc ul { list-style:none; }
+  .hc li { font-size:11px; color:#94A3B8; padding:3px 0; display:flex; align-items:center; gap:6px; }
+  .hc li::before { content:''; width:4px; height:4px; border-radius:50%; background:#60A5FA; flex-shrink:0; }
+
+  /* Arrow connector */
+  .ar { text-align:center; padding:10px 0; font-size:10px; color:#64748B; font-weight:600; letter-spacing:1px; text-transform:uppercase; }
+  .ar .line { width:2px; height:16px; background:linear-gradient(180deg,rgba(59,130,246,0.4),rgba(139,92,246,0.4));
+    border-radius:1px; margin:0 auto; }
+
+  .ftr { text-align:center; margin-top:50px; padding:20px; border-top:1px solid rgba(148,163,184,0.08);
+    font-size:11px; color:#475569; }
+
+  @media(max-width:768px) {
+    .hdr h1{font-size:28px} .row{flex-direction:column} .ir{grid-template-columns:repeat(2,1fr)}
+    .hg{grid-template-columns:1fr} .ig{grid-template-columns:repeat(3,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="c">
+
+  <div class="hdr">
+    <div class="badge">System Architecture</div>
+    <h1>PMSS</h1>
+    <p>PayMedia Mobile Security Suite</p>
+  </div>
+
+  <!-- CLIENT SDKs -->
+  <div class="sec">
+    <div class="ic" style="background:rgba(59,130,246,0.15)">&#128241;</div>
+    <h2>Client SDKs</h2>
+    <div class="ln"></div>
+  </div>
+
+  <div class="row">
+    <div class="cd bl" style="flex:2">
+      <h3>Android SDK</h3>
+      <div class="pt">Kotlin 2.x + Native C</div>
+      <div class="ds">29 root/tamper checks via inline assembly syscalls. Bypasses Magisk, KernelSU, Frida, LSPosed, HMA. HMAC proof-of-execution. OTA signature updates.</div>
+      <div class="mg">
+        <div class="md"><span class="dt" style="background:#3B82F6"></span>AppShield</div>
+        <div class="md"><span class="dt" style="background:#10B981"></span>DeviceShield</div>
+        <div class="md"><span class="dt" style="background:#EF4444"></span>RATShield</div>
+        <div class="md"><span class="dt" style="background:#F59E0B"></span>OverlayShield</div>
+        <div class="md"><span class="dt" style="background:#8B5CF6"></span>CryptoShield</div>
+        <div class="md"><span class="dt" style="background:#06B6D4"></span>AuthShield</div>
+        <div class="md"><span class="dt" style="background:#EC4899"></span>BiometricShield</div>
+      </div>
+    </div>
+    <div class="cd pu" style="flex:2">
+      <h3>iOS SDK</h3>
+      <div class="pt">Swift 6 + SPM</div>
+      <div class="ds">Jailbreak, Frida, Substrate/libhooker, debugger, simulator detection. App Attest integration. Structured concurrency.</div>
+      <div class="mg">
+        <div class="md"><span class="dt" style="background:#3B82F6"></span>PMSSCore</div>
+        <div class="md"><span class="dt" style="background:#10B981"></span>DeviceShield</div>
+        <div class="md"><span class="dt" style="background:#EF4444"></span>AppShield</div>
+        <div class="md"><span class="dt" style="background:#06B6D4"></span>AuthShield</div>
+        <div class="md"><span class="dt" style="background:#F59E0B"></span>OverlayShield</div>
+      </div>
+    </div>
+    <div class="cd gn">
+      <h3>Admin Dashboard</h3>
+      <div class="pt">:3000</div>
+      <div class="ds">Bank onboarding, malware signature deploy, threat analytics, audit log.</div>
+      <div class="tags">
+        <span class="tag">Next.js</span>
+        <span class="tag">React</span>
+        <span class="tag">Tailwind</span>
+        <span class="tag">shadcn/ui</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow -->
+  <div class="ar">
+    <div class="line"></div>
+    JWT Activation Token &bull; mTLS &bull; HMAC-signed Payloads
+    <div class="line"></div>
+  </div>
+
+  <!-- INGRESS -->
+  <div class="sec">
+    <div class="ic" style="background:rgba(139,92,246,0.15)">&#128274;</div>
+    <h2>API Gateway</h2>
+    <div class="ln"></div>
+  </div>
+
+  <div class="fl">
+    <div style="text-align:center;margin-bottom:12px">
+      <span style="font-size:12px;font-weight:700;color:#A78BFA">api.pmss.paymedia.lk</span>
+      <span style="font-size:10px;color:#64748B;margin-left:6px">TLS 1.3 &bull; Rate Limiting</span>
+    </div>
+    <div class="ig">
+      <div style="background:rgba(59,130,246,0.1);color:#60A5FA">/policies/*<br><span style="color:#475569">&#8594; :8081</span></div>
+      <div style="background:rgba(16,185,129,0.1);color:#34D399">/events/*<br><span style="color:#475569">&#8594; :8082</span></div>
+      <div style="background:rgba(139,92,246,0.1);color:#A78BFA">/auth/*<br><span style="color:#475569">&#8594; :8083</span></div>
+      <div style="background:rgba(245,158,11,0.1);color:#FBBF24">/attest/*<br><span style="color:#475569">&#8594; :8084</span></div>
+      <div style="background:rgba(236,72,153,0.1);color:#F472B6">/admin/*<br><span style="color:#475569">&#8594; :8086</span></div>
+      <div style="background:rgba(239,68,68,0.1);color:#F87171">/signatures/*<br><span style="color:#475569">&#8594; :8087</span></div>
+    </div>
+  </div>
+
+  <!-- BACKEND SERVICES -->
+  <div class="sec">
+    <div class="ic" style="background:rgba(16,185,129,0.15)">&#9881;</div>
+    <h2>Backend Services</h2>
+    <div class="ln"></div>
+  </div>
+
+  <div class="row">
+    <div class="cd bl">
+      <h3>Config Service</h3>
+      <div class="pt">:8081</div>
+      <div class="ds">Policy CRUD, HMAC signing, cert pinning, Redis cache</div>
+      <div class="tags"><span class="tag">PostgreSQL</span><span class="tag">Redis</span></div>
+    </div>
+    <div class="cd gn">
+      <h3>Event Bus</h3>
+      <div class="pt">:8082</div>
+      <div class="ds">Event ingestion, HMAC validation, batch, rate limiting</div>
+      <div class="tags"><span class="tag">Kafka</span></div>
+    </div>
+    <div class="cd pu">
+      <h3>Auth Server</h3>
+      <div class="pt">:8083</div>
+      <div class="ds">FIDO2, TOTP, Cronto, Push Auth, OAuth 2.0</div>
+      <div class="tags"><span class="tag">PostgreSQL</span><span class="tag">Firebase</span></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <div class="cd or">
+      <h3>Attestation Verifier</h3>
+      <div class="pt">:8084</div>
+      <div class="ds">Play Integrity, App Attest, Device Check</div>
+      <div class="tags"><span class="tag">WebFlux</span><span class="tag">BouncyCastle</span></div>
+    </div>
+    <div class="cd pk">
+      <h3>Console API</h3>
+      <div class="pt">:8086</div>
+      <div class="ds">Bank onboarding, JWT tokens, analytics, audit, admin auth</div>
+      <div class="tags"><span class="tag">PostgreSQL</span><span class="tag">JWT</span></div>
+    </div>
+    <div class="cd rd">
+      <h3>Signature Updater</h3>
+      <div class="pt">:8087</div>
+      <div class="ds">OTA malware signatures. Push to all SDKs in 5 minutes.</div>
+      <div class="tags"><span class="tag">PostgreSQL</span><span class="tag">HMAC</span></div>
+    </div>
+  </div>
+
+  <!-- DATA FLOWS -->
+  <div class="sec">
+    <div class="ic" style="background:rgba(245,158,11,0.15)">&#128260;</div>
+    <h2>Key Flows</h2>
+    <div class="ln"></div>
+  </div>
+
+  <div class="fl">
+    <h4 style="color:#FBBF24">Bank Onboarding</h4>
+    <div class="fs">
+      <div class="st"><div class="sn">1</div><h5>Create Org</h5><p>Admin creates bank</p></div>
+      <div class="fc">&#8594;</div>
+      <div class="st"><div class="sn">2</div><h5>Register App</h5><p>Bundle ID + modules</p></div>
+      <div class="fc">&#8594;</div>
+      <div class="st"><div class="sn">3</div><h5>Get Token</h5><p>RS256 JWT per env</p></div>
+      <div class="fc">&#8594;</div>
+      <div class="st"><div class="sn">4</div><h5>SDK Init</h5><p>PMSS.init(token)</p></div>
+      <div class="fc">&#8594;</div>
+      <div class="st"><div class="sn">5</div><h5>Protected</h5><p>Shields active</p></div>
+    </div>
+  </div>
+
+  <div class="fl">
+    <h4 style="color:#EF4444">Threat Response (OTA)</h4>
+    <div class="fs">
+      <div class="st"><div class="sn">1</div><h5>Threat Found</h5><p>New dropper identified</p></div>
+      <div class="fc">&#8594;</div>
+      <div class="st"><div class="sn">2</div><h5>Push Signature</h5><p>Deploy via dashboard</p></div>
+      <div class="fc">&#8594;</div>
+      <div class="st"><div class="sn">3</div><h5>SDK Polls</h5><p>Auto-fetch every 5 min</p></div>
+      <div class="fc">&#8594;</div>
+      <div class="st"><div class="sn">4</div><h5>Blocked</h5><p>Malware detected on device</p></div>
+    </div>
+  </div>
+
+  <!-- INFRASTRUCTURE -->
+  <div class="sec">
+    <div class="ic" style="background:rgba(6,182,212,0.15)">&#128451;</div>
+    <h2>Infrastructure</h2>
+    <div class="ln"></div>
+  </div>
+
+  <div class="ir">
+    <div class="ic2"><div class="em">&#128024;</div><h4>PostgreSQL</h4><div class="v">v16</div><div class="p">:5432</div></div>
+    <div class="ic2"><div class="em">&#9889;</div><h4>Redis</h4><div class="v">v7</div><div class="p">:6379</div></div>
+    <div class="ic2"><div class="em">&#128172;</div><h4>Kafka</h4><div class="v">v3.7</div><div class="p">:9092</div></div>
+    <div class="ic2"><div class="em">&#128200;</div><h4>Prometheus</h4><div class="v">Metrics</div><div class="p">:9090</div></div>
+    <div class="ic2"><div class="em">&#128202;</div><h4>Grafana</h4><div class="v">Dashboards</div><div class="p">:3001</div></div>
+  </div>
+
+  <!-- HOSTING -->
+  <div class="sec">
+    <div class="ic" style="background:rgba(239,68,68,0.15)">&#9729;</div>
+    <h2>Hosting Requirements</h2>
+    <div class="ln"></div>
+  </div>
+
+  <div class="hg">
+    <div class="hc">
+      <h4>&#128187; Compute</h4>
+      <ul>
+        <li>6 Java services x 2 replicas = 12 pods</li>
+        <li>500m CPU + 768Mi RAM per pod</li>
+        <li>1 Next.js frontend (256Mi RAM)</li>
+        <li><strong style="color:#60A5FA">Total: ~8 vCPU, 10Gi RAM</strong></li>
+      </ul>
+    </div>
+    <div class="hc">
+      <h4>&#128450; Data Stores</h4>
+      <ul>
+        <li>PostgreSQL 16 (managed RDS / Cloud SQL)</li>
+        <li>Redis 7 (managed ElastiCache)</li>
+        <li>Kafka 3.7 (managed MSK / Confluent)</li>
+      </ul>
+    </div>
+    <div class="hc">
+      <h4>&#127760; Networking</h4>
+      <ul>
+        <li>api.pmss.paymedia.lk (backend)</li>
+        <li>console.pmss.paymedia.lk (dashboard)</li>
+        <li>TLS 1.3 + mTLS for SDK traffic</li>
+        <li>Kubernetes Ingress with HSTS</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ftr">PMSS &mdash; PayMedia &bull; Confidential &bull; April 2026</div>
+
+</div>
+</body>
+</html>

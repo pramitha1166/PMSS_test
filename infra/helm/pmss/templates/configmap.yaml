@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels:
+    {{- include "pmss.labels" . | nindent 4 }}
+data:
+  PMSS_ENV: production
+  PMSS_DOMAIN: {{ .Values.global.domain | quote }}
+  PMSS_LOG_LEVEL: "INFO"
+  PMSS_CONFIG_TTL_SECONDS: "300"
+  PMSS_EVENT_BATCH_MAX: "500"
+  PMSS_POLICY_CACHE_TTL: "300"

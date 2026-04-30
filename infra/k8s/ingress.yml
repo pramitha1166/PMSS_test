@@ -1,0 +1,99 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pmss-ingress
+  namespace: pmss
+  labels:
+    app.kubernetes.io/name: pmss-ingress
+    app.kubernetes.io/part-of: pmss
+    app.kubernetes.io/component: networking
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "30"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, POST, PUT, DELETE, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "Authorization, Content-Type, X-Request-Id"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      more_set_headers "X-Content-Type-Options: nosniff";
+      more_set_headers "X-Frame-Options: DENY";
+      more_set_headers "X-XSS-Protection: 1; mode=block";
+      more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains";
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - api.pmss.paymedia.lk
+      secretName: pmss-tls-secret
+  rules:
+    - host: api.pmss.paymedia.lk
+      http:
+        paths:
+          # Event ingestion - high throughput
+          - path: /api/v1/events(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: event-bus
+                port:
+                  number: 8082
+
+          # Policy configuration
+          - path: /api/v1/policies(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: config-service
+                port:
+                  number: 8081
+
+          # Device trust scores
+          - path: /api/v1/devices(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: config-service
+                port:
+                  number: 8081
+
+          # Authentication and authorization
+          - path: /api/v1/auth(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: auth-server
+                port:
+                  number: 8083
+
+          # OAuth2 token endpoints
+          - path: /oauth2(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: auth-server
+                port:
+                  number: 8083
+
+          # Dashboard console API
+          - path: /api/v1/analytics(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: console-api
+                port:
+                  number: 8086
+
+          # Dashboard management endpoints
+          - path: /api/v1/dashboard(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: console-api
+                port:
+                  number: 8086

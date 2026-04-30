@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paymedia.lk/pmss/schemas/policy-config.schema.json",
+  "title": "PMSS Policy Configuration",
+  "description": "Schema for the policy configuration that governs how each PMSS module responds to detected threats. Policies are fetched from the backend on SDK initialization and cached locally with a configurable TTL. Each integrating application (app_id) has its own policy configuration.",
+  "type": "object",
+  "required": [
+    "version",
+    "app_id",
+    "session_risk_thresholds",
+    "transaction_signing",
+    "modules",
+    "policy_ttl_seconds"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Policy configuration version number. Incremented on every policy update. Used by the SDK to detect stale cached policies and trigger a refresh.",
+      "examples": [1, 42]
+    },
+    "app_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[a-zA-Z0-9._-]+$",
+      "description": "The application identifier this policy applies to. Must match the app_id used in ThreatEvent payloads.",
+      "examples": ["lk.paymedia.customer.app"]
+    },
+    "policy_ttl_seconds": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 86400,
+      "default": 3600,
+      "description": "Time-to-live in seconds for the locally cached policy. After expiry, the SDK must fetch a fresh policy from the backend. Minimum 60 seconds, maximum 86400 seconds (24 hours)."
+    },
+    "session_risk_thresholds": {
+      "type": "object",
+      "required": ["step_up_score", "block_score"],
+      "additionalProperties": false,
+      "description": "Thresholds for session-level risk score actions. The cumulative risk score across all detected threats in a session is compared against these thresholds.",
+      "properties": {
+        "step_up_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 65,
+          "description": "Risk score at or above which step-up authentication is triggered. The user will be prompted for additional verification (e.g., biometric, OTP) before proceeding with sensitive operations."
+        },
+        "block_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 40,
+          "description": "Risk score at or above which the session is blocked. All sensitive operations are denied until the risk is mitigated. Must be less than or equal to step_up_score for logical consistency."
+        }
+      }
+    },
+    "transaction_signing": {
+      "type": "object",
+      "required": ["threshold_lkr", "method"],
+      "additionalProperties": false,
+      "description": "Configuration for transaction signing requirements. Transactions exceeding the LKR threshold require cryptographic signing using the specified method.",
+      "properties": {
+        "threshold_lkr": {
+          "type": "number",
+          "minimum": 0,
+          "default": 50000,
+          "description": "Transaction amount threshold in Sri Lankan Rupees (LKR). Transactions at or above this amount require cryptographic signing. Set to 0 to require signing for all transactions."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["FIDO_DYNAMIC_LINK", "CRONTO_QR", "TOTP"],
+          "default": "FIDO_DYNAMIC_LINK",
+          "description": "Transaction signing method. FIDO_DYNAMIC_LINK: FIDO2-based dynamic linking with WYSIWYS display. CRONTO_QR: Cronto visual cryptogram for offline signing. TOTP: Time-based one-time password as fallback."
+        }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "required": [
+        "appshield",
+        "overlayshield",
+        "ratshield",
+        "deviceshield",
+        "cryptoshield",
+        "authshield",
+        "biometricshield"
+      ],
+      "additionalProperties": false,
+      "description": "Per-module policy configuration. Each module defines the policy action to take for each threat class it can detect.",
+      "properties": {
+        "appshield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "AppShield module policies. Detects application-level tampering including hooking frameworks, debuggers, emulators, and binary modification.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this module is active. When disabled, no detection checks are performed."
+            },
+            "frida": {
+              "$ref": "#/$defs/policy_action",
+              "default": "KILL",
+              "description": "Action when Frida or similar dynamic instrumentation toolkit is detected."
+            },
+            "xposed": {
+              "$ref": "#/$defs/policy_action",
+              "default": "KILL",
+              "description": "Action when Xposed Framework or similar hooking framework is detected."
+            },
+            "debugger": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when a debugger is attached to the application process."
+            },
+            "app_signature_mismatch": {
+              "$ref": "#/$defs/policy_action",
+              "default": "KILL",
+              "description": "Action when the APK/IPA signing certificate does not match the expected value."
+            },
+            "emulator": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when the application is running on an emulator or simulator."
+            },
+            "binary_tampered": {
+              "$ref": "#/$defs/policy_action",
+              "default": "KILL",
+              "description": "Action when binary integrity checks fail (e.g., checksum mismatch, code modification)."
+            }
+          }
+        },
+        "overlayshield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "OverlayShield module policies. Detects screen overlay attacks, accessibility service abuse, and input interception.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this module is active."
+            },
+            "overlay": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when a suspicious overlay is detected on top of the application."
+            },
+            "accessibility_abuse": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when an accessibility service is detected performing suspicious actions (screen reading, input injection)."
+            },
+            "tapjacking": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when a tapjacking attack is detected (obscured touch events)."
+            },
+            "screen_recording": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when active screen recording or screen capture is detected."
+            },
+            "custom_keyboard": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when a third-party keyboard with network access is active during sensitive input."
+            },
+            "notification_overlay": {
+              "$ref": "#/$defs/policy_action",
+              "default": "REPORT",
+              "description": "Action when notification-based overlays are detected during sensitive operations."
+            }
+          }
+        },
+        "ratshield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "RATShield module policies. Detects remote access trojans, unauthorized remote control, and command-and-control traffic.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this module is active."
+            },
+            "known_rat": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when a known RAT application is detected as installed."
+            },
+            "accessibility_rat": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when an accessibility-service-based RAT pattern is detected."
+            },
+            "c2_traffic": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when command-and-control traffic patterns are detected in network activity."
+            },
+            "process_injection": {
+              "$ref": "#/$defs/policy_action",
+              "default": "KILL",
+              "description": "Action when process injection or code injection into the app process is detected."
+            },
+            "remote_desktop": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when an active remote desktop or screen sharing session is detected."
+            },
+            "device_admin_abuse": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when suspicious device admin privileges are detected on a third-party app."
+            },
+            "suspicious_permissions": {
+              "$ref": "#/$defs/policy_action",
+              "default": "REPORT",
+              "description": "Action when an installed app has a suspicious combination of permissions indicative of RAT capability."
+            }
+          }
+        },
+        "deviceshield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "DeviceShield module policies. Evaluates device-level security posture including root/jailbreak status, OS hygiene, and platform attestation.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this module is active."
+            },
+            "root": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when root access (su binary, Magisk, etc.) is detected on Android."
+            },
+            "jailbreak": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when jailbreak indicators are detected on iOS."
+            },
+            "os_outdated": {
+              "$ref": "#/$defs/policy_action",
+              "default": "REPORT",
+              "description": "Action when the OS version is below the minimum supported security patch level."
+            },
+            "sideloaded_app": {
+              "$ref": "#/$defs/policy_action",
+              "default": "REPORT",
+              "description": "Action when the application was installed from outside the official app store."
+            },
+            "no_screen_lock": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when no screen lock (PIN, pattern, biometric) is configured on the device."
+            },
+            "developer_options": {
+              "$ref": "#/$defs/policy_action",
+              "default": "REPORT",
+              "description": "Action when developer options or USB debugging is enabled."
+            },
+            "no_hsm": {
+              "$ref": "#/$defs/policy_action",
+              "default": "REPORT",
+              "description": "Action when the device lacks hardware-backed keystore (HSM/TEE/Secure Enclave)."
+            },
+            "insecure_network": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when the device is connected to an insecure network (open Wi-Fi, known malicious network)."
+            },
+            "play_integrity_fail": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when Google Play Integrity API attestation fails (Android)."
+            },
+            "app_attest_fail": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when Apple App Attest validation fails (iOS)."
+            }
+          }
+        },
+        "cryptoshield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "CryptoShield module policies. Monitors TLS connections and cryptographic operations for downgrade attacks and misconfigurations.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this module is active."
+            },
+            "tls_downgrade": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when a TLS downgrade attack is detected (e.g., forced to TLS 1.0/1.1)."
+            },
+            "cert_pin_failure": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when certificate pinning validation fails (potential MITM)."
+            },
+            "cleartext_traffic": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when cleartext HTTP traffic is detected for sensitive endpoints."
+            }
+          }
+        },
+        "authshield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "AuthShield module policies. Monitors authentication flows for credential compromise, replay attacks, and anomalous patterns.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this module is active."
+            },
+            "auth_failure": {
+              "$ref": "#/$defs/policy_action",
+              "default": "REPORT",
+              "description": "Action on authentication failure. Tracks failed attempts for brute-force detection."
+            },
+            "credential_compromised": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when credentials are detected in known breach databases or credential stuffing is suspected."
+            },
+            "replay_attack": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when a replay attack is detected (reuse of authentication tokens or nonces)."
+            },
+            "max_auth_failures": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 5,
+              "description": "Maximum consecutive authentication failures before escalating to BLOCK action."
+            },
+            "auth_failure_window_seconds": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 3600,
+              "default": 300,
+              "description": "Time window in seconds for counting consecutive authentication failures."
+            }
+          }
+        },
+        "biometricshield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "BiometricShield module policies. Monitors biometric authentication and behavioural biometric patterns for spoofing and anomalies.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this module is active."
+            },
+            "biometric_spoof": {
+              "$ref": "#/$defs/policy_action",
+              "default": "BLOCK",
+              "description": "Action when a biometric spoofing attempt is detected (presentation attack)."
+            },
+            "behavioural_anomaly": {
+              "$ref": "#/$defs/policy_action",
+              "default": "WARN",
+              "description": "Action when behavioural biometric analysis detects anomalous usage patterns (typing rhythm, touch pressure, navigation patterns)."
+            },
+            "anomaly_threshold": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 1.0,
+              "default": 0.35,
+              "description": "Confidence threshold for behavioural anomaly detection. Values below this threshold trigger the behavioural_anomaly action. Range 0.0 (most sensitive, more false positives) to 1.0 (least sensitive, fewer false positives)."
+            },
+            "model_version": {
+              "type": "string",
+              "pattern": "^\\d+\\.\\d+\\.\\d+$",
+              "description": "Version of the on-device behavioural biometric ML model. Used for model update coordination.",
+              "examples": ["1.0.0", "2.3.1"]
+            },
+            "enrollment_min_sessions": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 5,
+              "description": "Minimum number of sessions required before the behavioural model has sufficient data to make reliable anomaly predictions."
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "policy_action": {
+      "type": "string",
+      "enum": ["ALLOW", "REPORT", "WARN", "BLOCK", "KILL"],
+      "description": "Policy action to take when a threat is detected. Actions in ascending severity: ALLOW (permit, no effect), REPORT (permit, log silently), WARN (non-blocking user warning), BLOCK (block the operation), KILL (terminate the application)."
+    }
+  }
+}

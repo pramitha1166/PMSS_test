@@ -1,0 +1,407 @@
+# ============================================================
+# PMSS - Local Development Stack
+# ============================================================
+# Usage:
+#   docker compose up -d              # Start all services
+#   docker compose up -d postgres redis kafka  # Start infra only
+#   docker compose logs -f event-bus   # Tail specific service
+#   docker compose down -v             # Stop and remove volumes
+# ============================================================
+
+x-backend-common: &backend-common
+  restart: unless-stopped
+  networks:
+    - pmss-network
+  environment: &backend-env
+    SPRING_PROFILES_ACTIVE: docker
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pmss
+    SPRING_DATASOURCE_USERNAME: pmss
+    SPRING_DATASOURCE_PASSWORD: pmss_dev_password
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_DATA_REDIS_PORT: 6379
+    SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus,metrics
+    MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: always
+    MANAGEMENT_METRICS_EXPORT_PROMETHEUS_ENABLED: "true"
+    JAVA_OPTS: >-
+      -XX:+UseContainerSupport
+      -XX:MaxRAMPercentage=75.0
+      -Djava.security.egd=file:/dev/./urandom
+
+services:
+  # ========================================
+  # Infrastructure Services
+  # ========================================
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: pmss-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: pmss
+      POSTGRES_USER: pmss
+      POSTGRES_PASSWORD: pmss_dev_password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - pmss-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmss -d pmss"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: pmss-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    networks:
+      - pmss-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: pmss-kafka
+    restart: unless-stopped
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      CLUSTER_ID: "pmss-local-dev-cluster-001"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - pmss-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: pmss-kafka-ui
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: pmss-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: "true"
+    networks:
+      - pmss-network
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # ========================================
+  # Backend Application Services
+  # ========================================
+
+  config-service:
+    <<: *backend-common
+    build:
+      context: .
+      dockerfile: infra/docker/config-service/Dockerfile
+    container_name: pmss-config-service
+    ports:
+      - "8081:8081"
+    environment:
+      <<: *backend-env
+      SERVER_PORT: 8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  event-bus:
+    <<: *backend-common
+    build:
+      context: .
+      dockerfile: infra/docker/event-bus/Dockerfile
+    container_name: pmss-event-bus
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *backend-env
+      SERVER_PORT: 8082
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  auth-server:
+    <<: *backend-common
+    build:
+      context: .
+      dockerfile: infra/docker/auth-server/Dockerfile
+    container_name: pmss-auth-server
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *backend-env
+      SERVER_PORT: 8083
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  attestation-verifier:
+    <<: *backend-common
+    build:
+      context: .
+      dockerfile: infra/docker/attestation-verifier/Dockerfile
+    container_name: pmss-attestation-verifier
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *backend-env
+      SERVER_PORT: 8084
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8084/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  behavioural-analytics:
+    <<: *backend-common
+    build:
+      context: .
+      dockerfile: infra/docker/behavioural-analytics/Dockerfile
+    container_name: pmss-behavioural-analytics
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *backend-env
+      SERVER_PORT: 8085
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  console-api:
+    <<: *backend-common
+    build:
+      context: .
+      dockerfile: infra/docker/console-api/Dockerfile
+    container_name: pmss-console-api
+    ports:
+      - "8086:8086"
+    environment:
+      <<: *backend-env
+      SERVER_PORT: 8086
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8086/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  rat-signature-updater:
+    <<: *backend-common
+    build:
+      context: .
+      dockerfile: infra/docker/rat-signature-updater/Dockerfile
+    container_name: pmss-rat-signature-updater
+    ports:
+      - "8087:8087"
+    environment:
+      <<: *backend-env
+      SERVER_PORT: 8087
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8087/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  ml-api:
+    build:
+      context: .
+      dockerfile: infra/docker/ml-api/Dockerfile
+    container_name: pmss-ml-api
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      PMSS_DB_HOST: postgres
+      PMSS_DB_PORT: 5432
+      PMSS_DB_NAME: pmss
+      PMSS_DB_USER: pmss
+      PMSS_DB_PASSWORD: pmss_dev_password
+      PMSS_REDIS_HOST: redis
+      PMSS_REDIS_PORT: 6379
+      PMSS_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PMSS_ENV: development
+      LOG_LEVEL: INFO
+    networks:
+      - pmss-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ========================================
+  # Observability Services
+  # ========================================
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: pmss-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alerting-rules.yml:/etc/prometheus/alerting-rules.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - pmss-network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  grafana:
+    image: grafana/grafana:10.4.1
+    container_name: pmss-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: pmss_grafana_dev
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infra/monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+    networks:
+      - pmss-network
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+# ========================================
+# Networks
+# ========================================
+networks:
+  pmss-network:
+    driver: bridge
+    name: pmss-network
+
+# ========================================
+# Volumes
+# ========================================
+volumes:
+  postgres-data:
+    name: pmss-postgres-data
+  redis-data:
+    name: pmss-redis-data
+  kafka-data:
+    name: pmss-kafka-data
+  prometheus-data:
+    name: pmss-prometheus-data
+  grafana-data:
+    name: pmss-grafana-data

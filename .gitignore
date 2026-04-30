@@ -1,0 +1,68 @@
+# Android
+*.iml
+.gradle/
+local.properties
+.idea/
+*.apk
+*.aab
+build/
+
+# iOS
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+Pods/
+*.ipa
+.build/
+
+# Backend
+target/
+*.jar
+*.class
+.settings/
+.project
+.classpath
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+dist/
+
+# Infrastructure
+.terraform/
+*.tfstate*
+*.tfvars
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+*.env
+*.key
+*.pem
+!*.example.env
+
+# Node
+node_modules/
+.claude/
+
+# Native build outputs
+.cxx/
+*.a
+*.o
+*.so
+
+# Tenant-build outputs (regeneratable)
+infra/tenant-build/examples/out/
+
+# Maven build outputs
+*.jar
+target/

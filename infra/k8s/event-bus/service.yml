@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: event-bus
+  namespace: pmss
+  labels:
+    app.kubernetes.io/name: event-bus
+    app.kubernetes.io/part-of: pmss
+    app.kubernetes.io/component: backend
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: event-bus
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+      protocol: TCP

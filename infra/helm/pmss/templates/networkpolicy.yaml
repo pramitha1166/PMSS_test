@@ -1,0 +1,69 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default deny egress, then explicitly allow Postgres / Redis / Kafka / intra-PMSS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny-egress
+  labels:
+    {{- include "pmss.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: pmss
+  policyTypes: ["Egress"]
+  egress:
+    # DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Intra-PMSS communication
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: pmss
+    # Postgres / Redis / Kafka (in-cluster)
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: ["postgres","redis","kafka"]
+      ports:
+        - protocol: TCP
+          port: {{ .Values.postgres.port }}
+        - protocol: TCP
+          port: {{ .Values.redis.port }}
+        - protocol: TCP
+          port: {{ .Values.kafka.port }}
+    {{- if .Values.networkPolicy.allowEgressToInternet }}
+    - to:
+        - ipBlock: { cidr: 0.0.0.0/0, except: ["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"] }
+    {{- end }}
+    {{- range .Values.networkPolicy.allowedEgressCIDRs }}
+    - to:
+        - ipBlock: { cidr: {{ . | quote }} }
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-allow-ingress
+  labels:
+    {{- include "pmss.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: pmss
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+{{- end }}

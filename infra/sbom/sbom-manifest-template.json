@@ -1,0 +1,45 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:REPLACE_WITH_UUID_V4",
+  "version": 1,
+  "metadata": {
+    "timestamp": "YYYY-MM-DDTHH:MM:SSZ",
+    "tools": [
+      {
+        "vendor": "PayMedia",
+        "name": "manual-sbom",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:pmss/<artefact-name>@<version>",
+      "name": "<artefact-name>",
+      "version": "<version>",
+      "supplier": { "name": "PayMedia (Pvt) Ltd" },
+      "licenses": [ { "license": { "id": "Apache-2.0" } } ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.3.0",
+      "name": "spring-boot-starter-web",
+      "version": "3.3.0",
+      "purl": "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.3.0",
+      "licenses": [ { "license": { "id": "Apache-2.0" } } ],
+      "supplier": { "name": "VMware" }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:pmss/<artefact-name>@<version>",
+      "dependsOn": [
+        "pkg:maven/org.springframework.boot/spring-boot-starter-web@3.3.0"
+      ]
+    }
+  ],
+  "vulnerabilities": []
+}

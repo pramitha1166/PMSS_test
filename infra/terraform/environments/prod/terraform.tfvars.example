@@ -1,0 +1,17 @@
+tenant_id = "acmebank"
+region    = "ap-south-1"
+domain    = "pmss.acmebank.lk"
+
+route53_zone_id          = "Z0123456789ABCDEFGHIJ"
+vpc_id                   = "vpc-0123456789abcdef0"
+private_subnet_ids       = ["subnet-aaa", "subnet-bbb", "subnet-ccc"]
+public_subnet_ids        = ["subnet-ddd", "subnet-eee", "subnet-fff"]
+db_subnet_group_name     = "acmebank-db-subnets"
+db_security_group_ids    = ["sg-db00"]
+cache_security_group_ids = ["sg-redis00"]
+kafka_security_group_ids = ["sg-msk00"]
+
+tags = {
+  Project = "PMSS"
+  Owner   = "security-platform@acmebank.lk"
+}

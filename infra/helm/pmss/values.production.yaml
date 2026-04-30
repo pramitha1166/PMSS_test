@@ -1,0 +1,62 @@
+# Production overrides. Use with: helm install pmss ./pmss -f values.production.yaml
+global:
+  imagePullPolicy: IfNotPresent
+  storageClass: gp3
+
+postgres:
+  internal: false
+externalDatabase:
+  host: pmss-prod.cluster-xxxx.rds.amazonaws.com
+  port: 5432
+  database: pmss
+  username: pmss
+  existingSecret: pmss-db-credentials
+
+# Default production cache is Caffeine (in-process). Banks with an existing
+# ElastiCache/Redis cluster should flip `cache.provider: redis` AND set
+# `redis.enabled: true` (for in-cluster Redis) or leave `redis.enabled: false`
+# and point `externalRedis.host` at the managed cluster.
+cache:
+  provider: caffeine
+
+redis:
+  enabled: false
+  internal: false
+externalRedis:
+  host: pmss-prod.xxxx.cache.amazonaws.com
+  port: 6379
+  existingSecret: pmss-redis-credentials
+
+# Production default is the Postgres-backed reliable outbox. Flip to
+# events.transport=kafka and kafka.enabled=true to route through MSK.
+events:
+  transport: postgres
+
+kafka:
+  enabled: false
+  internal: false
+externalKafka:
+  bootstrapServers: b-1.pmssprod.xxxx.kafka.ap-south-1.amazonaws.com:9094,b-2.pmssprod.xxxx.kafka.ap-south-1.amazonaws.com:9094
+
+services:
+  configService:      { replicaCount: 3 }
+  eventBus:           { replicaCount: 4, resources: { requests: { cpu: "1", memory: "1Gi" }, limits: { cpu: "2", memory: "2Gi" } } }
+  authServer:         { replicaCount: 3 }
+  attestationVerifier:{ replicaCount: 3 }
+  consoleApi:         { replicaCount: 3 }
+  ratSignatureUpdater:{ replicaCount: 3 }
+  adminConsole:       { replicaCount: 3 }
+
+signingKeys:
+  externalSecretsEnabled: true
+
+networkPolicy:
+  enabled: true
+  allowEgressToInternet: false
+
+ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"
+    nginx.ingress.kubernetes.io/limit-rps: "200"
+    cert-manager.io/cluster-issuer: letsencrypt-prod

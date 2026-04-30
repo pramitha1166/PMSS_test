@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AndroidManifest for PMSS Core module.
+
+  Declares permissions required by the core SDK functionality
+  including network access for event reporting and configuration
+  retrieval, and network state for offline queue management.
+
+  Security note (F13):
+  Every PMSS-internal component declared here MUST have
+  android:exported="false". The signature-level permission
+  `lk.paymedia.pmss.permission.INTERNAL` is declared for the
+  rare case where a component legitimately needs cross-process
+  IPC from another PMSS-signed app; no component currently uses it.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Required for event reporting and config retrieval -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Required for offline queue flush decisions -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+      Signature-level permission gating any PMSS-internal IPC surface.
+      Only apps signed with the same certificate as the app defining
+      this permission can hold it. `tools:node="replace"` ensures that
+      if multiple PMSS modules (or a host app) declare it, the merger
+      keeps a single canonical definition instead of failing.
+    -->
+    <permission
+        android:name="lk.paymedia.pmss.permission.INTERNAL"
+        android:protectionLevel="signature"
+        tools:node="replace" />
+
+    <application>
+        <!--
+          Full-screen blocking Activity displayed when BLOCK action is enforced.
+          Not exported; only launched internally by ActionEnforcer (in-process).
+          Extras are additionally validated inside PMSSBlockedActivity as
+          defence-in-depth (see F13 audit).
+        -->
+        <activity
+            android:name=".enforcement.PMSSBlockedActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    </application>
+
+</manifest>

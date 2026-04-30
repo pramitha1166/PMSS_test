@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paymedia.lk/pmss/schemas/device-trust-score.schema.json",
+  "title": "PMSS Device Trust Score",
+  "description": "Schema for the DeviceShield trust score calculation. The device trust score is a composite value (0-100) derived from 8 weighted security signals. A score of 100 indicates maximum trust (all signals healthy); a score of 0 indicates an untrusted device. The score is computed locally on-device and reported in ThreatEvent payloads as risk_score (inverted: risk_score = 100 - trust_score).",
+  "type": "object",
+  "required": [
+    "device_hash",
+    "timestamp",
+    "trust_score",
+    "risk_score",
+    "signals",
+    "weights",
+    "os_platform",
+    "sdk_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "device_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 hash of the device fingerprint. Same value as used in ThreatEvent.device_hash for correlation."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of when the trust score was computed."
+    },
+    "trust_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Composite device trust score. Computed as the weighted sum of all signal scores: trust_score = sum(signal_score * signal_weight) for all 8 signals. A score of 100 means fully trusted; 0 means completely untrusted."
+    },
+    "risk_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Inverted trust score representing risk level. Computed as risk_score = 100 - trust_score. This value is used in ThreatEvent.risk_score and compared against policy thresholds (step_up_score, block_score)."
+    },
+    "signals": {
+      "type": "object",
+      "required": [
+        "platform_attestation",
+        "root_jailbreak",
+        "screen_lock",
+        "os_patch_level",
+        "hardware_security",
+        "network_security",
+        "app_integrity",
+        "device_configuration"
+      ],
+      "additionalProperties": false,
+      "description": "Individual signal assessments. Each signal produces a score from 0 (worst) to 100 (best) based on its specific evaluation criteria.",
+      "properties": {
+        "platform_attestation": {
+          "$ref": "#/$defs/signal",
+          "description": "Platform attestation signal. Evaluates Google Play Integrity (Android) or Apple App Attest (iOS) verdict. Score mapping: full pass = 100, partial pass (app recognized but device integrity uncertain) = 50, fail = 0."
+        },
+        "root_jailbreak": {
+          "$ref": "#/$defs/signal",
+          "description": "Root/Jailbreak detection signal. Evaluates whether the device has been rooted (Android) or jailbroken (iOS). Score mapping: not rooted/jailbroken = 100, Magisk Hide/jailbreak concealment detected = 25, root/jailbreak confirmed = 0."
+        },
+        "screen_lock": {
+          "$ref": "#/$defs/signal",
+          "description": "Screen lock signal. Evaluates the strength of the configured device lock mechanism. Score mapping: biometric + strong PIN/password = 100, PIN/pattern only = 70, swipe only = 20, no lock = 0."
+        },
+        "os_patch_level": {
+          "$ref": "#/$defs/signal",
+          "description": "OS patch level signal. Evaluates how current the OS security patches are. Score mapping: patch within 30 days = 100, within 90 days = 75, within 180 days = 40, older than 180 days = 10, end-of-life OS = 0."
+        },
+        "hardware_security": {
+          "$ref": "#/$defs/signal",
+          "description": "Hardware security module signal. Evaluates availability and capability of hardware-backed key storage. Score mapping: StrongBox/Secure Enclave present = 100, TEE-only (no StrongBox) = 70, software-only keystore = 0."
+        },
+        "network_security": {
+          "$ref": "#/$defs/signal",
+          "description": "Network security signal. Evaluates the security of the current network connection. Score mapping: cellular or WPA3 enterprise = 100, WPA2-PSK = 80, WPA2 public = 60, VPN active = +10 bonus (capped at 100), open Wi-Fi = 20, known malicious network = 0."
+        },
+        "app_integrity": {
+          "$ref": "#/$defs/signal",
+          "description": "Application integrity signal. Evaluates whether the app binary is genuine and unmodified. Score mapping: valid signature + official store install + binary integrity pass = 100, valid signature but sideloaded = 60, signature or binary integrity failure = 0."
+        },
+        "device_configuration": {
+          "$ref": "#/$defs/signal",
+          "description": "Device configuration signal. Evaluates security-relevant device settings. Starts at 100 and deducts: developer options enabled = -20, USB debugging enabled = -30, unknown sources enabled = -20, mock locations enabled = -15. Minimum score is 0."
+        }
+      }
+    },
+    "weights": {
+      "type": "object",
+      "required": [
+        "platform_attestation",
+        "root_jailbreak",
+        "screen_lock",
+        "os_patch_level",
+        "hardware_security",
+        "network_security",
+        "app_integrity",
+        "device_configuration"
+      ],
+      "additionalProperties": false,
+      "description": "Weight factors for each signal in the composite trust score calculation. All weights must sum to 1.0. Weights reflect the relative importance of each signal to overall device security posture. These defaults can be overridden via policy configuration.",
+      "properties": {
+        "platform_attestation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.20,
+          "description": "Weight for platform attestation signal. Default: 0.20 (20%). Highest weight because platform attestation is the most comprehensive integrity check."
+        },
+        "root_jailbreak": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.20,
+          "description": "Weight for root/jailbreak signal. Default: 0.20 (20%). Equal highest weight because root/jailbreak fundamentally compromises the security model."
+        },
+        "screen_lock": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.10,
+          "description": "Weight for screen lock signal. Default: 0.10 (10%). Physical access protection is important but secondary to platform integrity."
+        },
+        "os_patch_level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.10,
+          "description": "Weight for OS patch level signal. Default: 0.10 (10%). Outdated OS increases vulnerability surface but does not indicate active compromise."
+        },
+        "hardware_security": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.10,
+          "description": "Weight for hardware security module signal. Default: 0.10 (10%). HSM presence determines key storage security."
+        },
+        "network_security": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.10,
+          "description": "Weight for network security signal. Default: 0.10 (10%). Network security is transient and affects transport-layer exposure."
+        },
+        "app_integrity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.15,
+          "description": "Weight for app integrity signal. Default: 0.15 (15%). App integrity ensures the running code is genuine and unmodified."
+        },
+        "device_configuration": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.05,
+          "description": "Weight for device configuration signal. Default: 0.05 (5%). Configuration issues are minor compared to integrity compromises but indicate increased attack surface."
+        }
+      }
+    },
+    "os_platform": {
+      "type": "string",
+      "enum": ["android", "ios"],
+      "description": "Platform on which the trust score was computed."
+    },
+    "sdk_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.]+)?$",
+      "description": "PMSS SDK version that computed this trust score."
+    },
+    "computation_duration_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Time taken to compute the trust score in milliseconds. Used for performance monitoring and optimization."
+    },
+    "cached": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this trust score was served from cache. Trust scores are cached for a configurable TTL (default 5 minutes) to avoid redundant recomputation."
+    },
+    "cache_ttl_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 300,
+      "description": "Cache time-to-live in seconds. Trust score is recomputed after this duration. Default: 300 seconds (5 minutes)."
+    }
+  },
+  "$defs": {
+    "signal": {
+      "type": "object",
+      "required": ["score", "status"],
+      "additionalProperties": false,
+      "description": "Individual security signal assessment result.",
+      "properties": {
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Signal-specific score from 0 (worst/failed) to 100 (best/passed). Each signal has its own scoring rubric defined in the signal description."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pass", "degraded", "fail", "unavailable"],
+          "description": "Qualitative status of the signal. pass: signal fully satisfied (score >= 80). degraded: partially satisfied, reduced trust (score 20-79). fail: signal check failed, significant risk (score < 20). unavailable: signal could not be evaluated on this platform/device."
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Human-readable description of the signal assessment result. Provides specific context for the score (e.g., 'WPA2-PSK network detected', 'Security patch level: 2025-05-01, 45 days old')."
+        },
+        "last_checked": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 UTC timestamp of when this specific signal was last evaluated. Individual signals may update at different frequencies."
+        },
+        "threat_classes_triggered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of DEVICESHIELD threat_class identifiers that were triggered by this signal's evaluation. Empty array if no threats detected.",
+          "examples": [["ROOT_DETECTED"], ["NO_SCREEN_LOCK"], ["PLAY_INTEGRITY_FAIL"]]
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "device_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timestamp": "2025-06-15T08:30:00.000Z",
+      "trust_score": 82,
+      "risk_score": 18,
+      "signals": {
+        "platform_attestation": {
+          "score": 100,
+          "status": "pass",
+          "details": "Play Integrity: MEETS_DEVICE_INTEGRITY, PLAY_RECOGNIZED",
+          "last_checked": "2025-06-15T08:29:55.000Z",
+          "threat_classes_triggered": []
+        },
+        "root_jailbreak": {
+          "score": 100,
+          "status": "pass",
+          "details": "No root indicators detected",
+          "last_checked": "2025-06-15T08:29:56.000Z",
+          "threat_classes_triggered": []
+        },
+        "screen_lock": {
+          "score": 100,
+          "status": "pass",
+          "details": "Biometric + PIN configured",
+          "last_checked": "2025-06-15T08:29:56.000Z",
+          "threat_classes_triggered": []
+        },
+        "os_patch_level": {
+          "score": 75,
+          "status": "degraded",
+          "details": "Security patch level: 2025-04-01, 75 days old",
+          "last_checked": "2025-06-15T08:29:56.000Z",
+          "threat_classes_triggered": ["OS_OUTDATED"]
+        },
+        "hardware_security": {
+          "score": 100,
+          "status": "pass",
+          "details": "StrongBox Keymaster available",
+          "last_checked": "2025-06-15T08:29:57.000Z",
+          "threat_classes_triggered": []
+        },
+        "network_security": {
+          "score": 80,
+          "status": "pass",
+          "details": "WPA2-PSK network, no VPN",
+          "last_checked": "2025-06-15T08:29:58.000Z",
+          "threat_classes_triggered": []
+        },
+        "app_integrity": {
+          "score": 100,
+          "status": "pass",
+          "details": "Valid signature, installed from Google Play Store",
+          "last_checked": "2025-06-15T08:29:58.000Z",
+          "threat_classes_triggered": []
+        },
+        "device_configuration": {
+          "score": 0,
+          "status": "fail",
+          "details": "Developer options enabled (-20), USB debugging enabled (-30), unknown sources enabled (-20)",
+          "last_checked": "2025-06-15T08:29:59.000Z",
+          "threat_classes_triggered": ["DEVELOPER_OPTIONS"]
+        }
+      },
+      "weights": {
+        "platform_attestation": 0.20,
+        "root_jailbreak": 0.20,
+        "screen_lock": 0.10,
+        "os_patch_level": 0.10,
+        "hardware_security": 0.10,
+        "network_security": 0.10,
+        "app_integrity": 0.15,
+        "device_configuration": 0.05
+      },
+      "os_platform": "android",
+      "sdk_version": "1.0.0",
+      "computation_duration_ms": 1250,
+      "cached": false,
+      "cache_ttl_seconds": 300
+    }
+  ]
+}

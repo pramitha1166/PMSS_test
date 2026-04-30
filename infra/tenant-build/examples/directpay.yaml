@@ -1,0 +1,28 @@
+# Example tenant manifest for the demo DirectPay tenant.
+# Matches the seed row in console-api (tenant_id = "directpay").
+#
+# Run from infra/tenant-build/ via:
+#   ./build-tenant-sdk.sh examples/directpay.yaml
+#
+# All key paths below are resolved relative to THIS YAML file.
+
+tenant_id: directpay
+version: demo
+display_name: DirectPay
+bundle_id_android: com.directpay.smartremit
+bundle_id_ios: com.directpay.smartremit
+primary_color: "#1a73e8"
+# Optional: substitute default hostname in frontend / helm values
+internal_hostname: pmss.directpay.internal
+
+# Optional logo; if absent or missing the pipeline will skip the copy
+# with a WARN and use whatever is already checked in to frontend/public.
+logo_path: ./example-keys/README.md   # no real PNG in demo; stand-in
+
+keys:
+  kill_switch_pub_der_base64_path: ./example-keys/killswitch.pub.der.b64
+  kill_switch_pub_sha256_path:     ./example-keys/killswitch.pub.sha256.bin
+  config_pub_der_base64_path:      ./example-keys/config.pub.der.b64
+  auth_pub_der_base64_path:        ./example-keys/auth.pub.der.b64
+
+output_dir: ./out/directpay-demo

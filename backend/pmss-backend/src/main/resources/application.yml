@@ -1,0 +1,204 @@
+# ============================================================
+# PMSS Backend - Monolith (single-JAR) canonical configuration
+# ------------------------------------------------------------
+# Merged from:
+#   - backend/config-service/src/main/resources/application.yml
+#   - backend/event-bus/src/main/resources/application.yml
+#   - backend/console-api/src/main/resources/application.yml
+#   - backend/rat-signature-updater/src/main/resources/application.yml
+#
+# Collisions resolved:
+#   - `server.port`            : 8080 (was 8081/8082/8086/8087 per service)
+#   - `spring.datasource.*`    : single DataSource. Default is H2 in-memory
+#                                so the jar boots out of the box; override
+#                                via SPRING_DATASOURCE_* env for Postgres.
+#   - `management.endpoints`   : console-api / rat-signature-updater agreed
+#                                on health,info,prometheus,metrics -> kept.
+#   - `pmss.config.hmac-key`,
+#     `pmss.event-bus.hmac-key`,
+#     `pmss.signature.hmac-key`:
+#        All three default to ${PMSS_HMAC_KEY:...}; preserved under their
+#        original keys so existing @Value lookups keep working.
+#   - `pmss.security.api-key-header`: single value, used by config + legacy.
+#   - `pmss.console.jwks-uri`  : in the monolith the JWKS is local, so
+#                                defaults to http://localhost:8080/.well-known/jwks.json
+#   - `pmss.jwt.issuer`        : single value, shared.
+# ============================================================
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: pmss-backend
+  profiles:
+    # Leave empty here. Activate 'monolith' via SPRING_PROFILES_ACTIVE or
+    # --spring.profiles.active=monolith,production on the command line.
+    group:
+      monolith: monolith
+
+  jackson:
+    mapper:
+      accept-case-insensitive-enums: true
+    deserialization:
+      fail-on-unknown-properties: false
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:pmss;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.h2.Driver}
+
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_DDL_AUTO:update}
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: ${SPRING_JPA_DIALECT:org.hibernate.dialect.H2Dialect}
+        format_sql: true
+
+  # Redis is opt-in. Connection properties are only honoured when
+  # pmss.cache.provider=redis (see bottom of file). The defaults below
+  # are placeholders so the lettuce client doesn't NPE if the bean ever
+  # gets wired; in caffeine mode, no Redis beans are created and no
+  # connection is attempted.
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 5
+          min-idle: 2
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        spring.json.add.type.headers: false
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+    consumer:
+      group-id: pmss-backend
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: lk.paymedia.pmss.common.dto
+        spring.json.value.default.type: lk.paymedia.pmss.common.dto.SecurityEventDTO
+    listener:
+      concurrency: 3
+      ack-mode: manual_immediate
+
+  h2:
+    console:
+      enabled: ${PMSS_H2_CONSOLE:false}
+      path: /h2-console
+
+# PMSS application-level configuration (union of all 4 services).
+pmss:
+  # --- event transport (default: postgres outbox) ---
+  # Set PMSS_EVENTS_TRANSPORT=kafka at deploy time to reactivate the Kafka
+  # producer/consumer beans. The monolith defaults to a Postgres-backed
+  # outbox so that single-tenant banks do not need a Kafka cluster.
+  events:
+    transport: ${PMSS_EVENTS_TRANSPORT:postgres}
+    retention-days: ${PMSS_EVENTS_RETENTION_DAYS:7}
+    poll-interval-ms: ${PMSS_EVENTS_POLL_INTERVAL_MS:500}
+    batch-size: ${PMSS_EVENTS_BATCH_SIZE:500}
+
+  # --- cache provider (default: caffeine, in-process) ---
+  # Set PMSS_CACHE_PROVIDER=redis at deploy time to activate the existing
+  # RedisCacheManager beans instead. Banks without an existing Redis
+  # cluster should leave this alone; Caffeine keeps all caches pod-local
+  # with TTL-driven invalidation (no cross-pod sync).
+  cache:
+    provider: ${PMSS_CACHE_PROVIDER:caffeine}
+
+  # --- config-service ---
+  config:
+    hmac-key: ${PMSS_HMAC_KEY:default-dev-key-change-in-production}
+    policy-cache-ttl-minutes: 5
+    cert-pin-cache-ttl-minutes: 30
+    api-key: ${PMSS_API_KEY:dev-api-key-change-in-production}
+
+  config-signing:
+    key-path: ${PMSS_CONFIG_SIGNING_KEY_PATH:/var/lib/pmss/config-signing-key.pem}
+
+  # --- event-bus ---
+  event-bus:
+    hmac-key: ${PMSS_HMAC_KEY:default-dev-key-change-in-production}
+    api-key: ${PMSS_API_KEY:dev-api-key-change-in-production}
+    rate-limit:
+      events-per-minute: 1000
+
+  # --- rat-signature-updater ---
+  signature:
+    hmac-key: ${PMSS_HMAC_KEY:default-dev-key-change-in-production}
+
+  # --- shared security ---
+  security:
+    api-key-header: X-PMSS-API-Key
+
+  # --- console-api ---
+  jwt:
+    key-id: ${PMSS_JWT_KEY_ID:pmss-signing-key-v1}
+    signing-key-path: ${PMSS_JWT_SIGNING_KEY_PATH:/var/lib/pmss/jwt-signing-key.pem}
+    issuer: ${PMSS_JWT_ISSUER:pmss.paymedia.lk}
+
+  console:
+    # In the monolith the JWKS endpoint is served locally on 8080.
+    jwks-uri: ${PMSS_CONSOLE_JWKS_URI:http://localhost:8080/.well-known/jwks.json}
+    token:
+      key-id: pmss-signing-key-v1
+      validity-days: 365
+    jwt:
+      secret: ${PMSS_JWT_SECRET:pmss-console-jwt-secret-change-in-production-min-32-chars!!}
+      expiry-hours: ${PMSS_JWT_EXPIRY_HOURS:24}
+    config-url:
+      # All three environments point to the monolith itself by default.
+      sandbox: ${PMSS_CONFIG_URL_SANDBOX:http://localhost:8080}
+      staging: ${PMSS_CONFIG_URL_STAGING:http://localhost:8080}
+      prod: ${PMSS_CONFIG_URL_PROD:http://localhost:8080}
+
+  # --- kafka topic & partition plan (event-bus) ---
+  kafka:
+    topics:
+      threat: pmss.events.threat
+      auth: pmss.events.auth
+      attestation: pmss.events.attestation
+      behavioural: pmss.events.behavioural
+    partitions: 6
+    replication-factor: 1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+logging:
+  level:
+    lk.paymedia.pmss: ${PMSS_LOG_LEVEL:INFO}
+    org.springframework.security: INFO
+    org.apache.kafka: WARN
+    org.springframework.kafka: INFO

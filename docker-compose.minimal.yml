@@ -1,0 +1,65 @@
+version: "3.9"
+
+# Minimal single-tenant / on-prem deployment for the PMSS backend monolith.
+# Ships the merged backend JAR, admin console, Postgres, and an Nginx TLS
+# front door. Does NOT include Kafka/Redis/Prometheus - those are optional
+# add-ons handled by docker-compose.prod.yml.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pmss
+      POSTGRES_USER: pmss
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pmss-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmss"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  pmss-backend:
+    image: pmss-backend:latest
+    build: ./backend/pmss-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: monolith,production
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pmss
+      SPRING_DATASOURCE_USERNAME: pmss
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+      SPRING_JPA_DIALECT: org.hibernate.dialect.PostgreSQLDialect
+      PMSS_JWT_SIGNING_KEY_PATH: /keys/jwt-signing-key.pem
+      PMSS_CONFIG_SIGNING_KEY_PATH: /keys/config-signing-key.pem
+    volumes:
+      - ${PMSS_KEYS_DIR:?set PMSS_KEYS_DIR}:/keys:ro
+    ports:
+      - "8080:8080"
+
+  admin-console:
+    image: pmss-admin-console:latest
+    build: ./frontend
+    depends_on:
+      - pmss-backend
+    environment:
+      CONSOLE_API: http://pmss-backend:8080
+    ports:
+      - "3001:3001"
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "443:443"
+    volumes:
+      - ./infra/nginx/monolith.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - pmss-backend
+      - admin-console
+
+volumes:
+  pmss-pg:

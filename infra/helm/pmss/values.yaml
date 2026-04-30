@@ -1,0 +1,298 @@
+# =============================================================================
+# PMSS default values. Override per-tenant in values.production.yaml or via
+# `helm install ... -f custom.yaml`.
+# =============================================================================
+
+global:
+  # Fully qualified domain tenant exposes the API on. TLS cert must match.
+  domain: pmss.example.bank
+  # Docker registry containing PMSS images. Bank ops team typically mirrors
+  # these to an internal registry (e.g. Harbor, Nexus, ECR).
+  imageRegistry: ghcr.io/paymedia
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  storageClass: ""   # "" = cluster default. Set to "gp3" on EKS, "managed-premium" on AKS.
+  # Non-root pod security baseline applied to every PMSS service.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+
+# -----------------------------------------------------------------------------
+# Backend services. Each follows the same shape; override per-service below.
+# -----------------------------------------------------------------------------
+services:
+  configService:
+    enabled: true
+    name: config-service
+    port: 8081
+    image: pmss-config-service
+    tag: "1.0.0"
+    replicaCount: 2
+    resources:
+      requests: { cpu: "500m", memory: "512Mi" }
+      limits:   { cpu: "1",    memory: "1Gi" }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 70
+
+  eventBus:
+    enabled: true
+    name: event-bus
+    port: 8082
+    image: pmss-event-bus
+    tag: "1.0.0"
+    replicaCount: 3
+    resources:
+      requests: { cpu: "500m", memory: "768Mi" }
+      limits:   { cpu: "1500m", memory: "1536Mi" }
+    autoscaling:
+      enabled: true
+      minReplicas: 3
+      maxReplicas: 12
+      targetCPUUtilizationPercentage: 65
+
+  authServer:
+    enabled: true
+    name: auth-server
+    port: 8083
+    image: pmss-auth-server
+    tag: "1.0.0"
+    replicaCount: 2
+    resources:
+      requests: { cpu: "500m", memory: "512Mi" }
+      limits:   { cpu: "1",    memory: "1Gi" }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 8
+      targetCPUUtilizationPercentage: 70
+
+  attestationVerifier:
+    enabled: true
+    name: attestation-verifier
+    port: 8084
+    image: pmss-attestation-verifier
+    tag: "1.0.0"
+    replicaCount: 2
+    resources:
+      requests: { cpu: "500m", memory: "512Mi" }
+      limits:   { cpu: "1",    memory: "1Gi" }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 70
+
+  consoleApi:
+    enabled: true
+    name: console-api
+    port: 8086
+    image: pmss-console-api
+    tag: "1.0.0"
+    replicaCount: 2
+    resources:
+      requests: { cpu: "500m", memory: "512Mi" }
+      limits:   { cpu: "1",    memory: "1Gi" }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 70
+
+  ratSignatureUpdater:
+    enabled: true
+    name: rat-signature-updater
+    port: 8087
+    image: pmss-rat-signature-updater
+    tag: "1.0.0"
+    replicaCount: 2
+    resources:
+      requests: { cpu: "500m", memory: "512Mi" }
+      limits:   { cpu: "1",    memory: "1Gi" }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 70
+
+  adminConsole:
+    enabled: true
+    name: admin-console
+    port: 3001
+    image: pmss-admin-console
+    tag: "1.0.0"
+    replicaCount: 2
+    resources:
+      requests: { cpu: "250m", memory: "256Mi" }
+      limits:   { cpu: "500m", memory: "512Mi" }
+    autoscaling:
+      enabled: false
+      minReplicas: 2
+      maxReplicas: 4
+      targetCPUUtilizationPercentage: 70
+
+# -----------------------------------------------------------------------------
+# Infrastructure dependencies. Prefer EXTERNAL managed services in production.
+# The in-cluster StatefulSets are provided for air-gapped installs only.
+# -----------------------------------------------------------------------------
+postgres:
+  # Set to false and provide `externalDatabase` values when using RDS / CloudSQL
+  # / Azure DB for PostgreSQL. This is strongly recommended for production.
+  internal: true
+  image: postgres:16-alpine
+  port: 5432
+  database: pmss
+  username: pmss
+  storage: 50Gi
+  resources:
+    requests: { cpu: "1",  memory: "2Gi" }
+    limits:   { cpu: "2",  memory: "4Gi" }
+externalDatabase:
+  host: ""
+  port: 5432
+  database: pmss
+  username: pmss
+  existingSecret: pmss-db-credentials  # key: password
+
+# -----------------------------------------------------------------------------
+# Cache provider. PMSS defaults to Caffeine (in-process, no extra infra).
+# Banks that already run Redis can flip `cache.provider: redis` AND
+# `redis.enabled: true` to use the pre-existing Redis-backed code path.
+# -----------------------------------------------------------------------------
+cache:
+  provider: caffeine   # or "redis" (requires redis.enabled=true or externalRedis.host)
+
+redis:
+  # Default false: Caffeine is the shipped provider; no Redis pod is rendered.
+  # Set true to install the in-cluster Redis StatefulSet (air-gapped installs).
+  enabled: false
+  internal: true
+  image: redis:7-alpine
+  port: 6379
+  storage: 10Gi
+  resources:
+    requests: { cpu: "250m", memory: "512Mi" }
+    limits:   { cpu: "500m", memory: "1Gi" }
+externalRedis:
+  host: ""
+  port: 6379
+  existingSecret: ""
+
+# Event transport. Default is the Postgres-backed reliable outbox; Kafka
+# is opt-in for banks that already operate a Kafka cluster.
+events:
+  transport: postgres       # 'postgres' | 'kafka'
+  retentionDays: 7
+
+kafka:
+  # Disabled by default. Only enable when events.transport=kafka AND you
+  # run a Kafka cluster (ideally external via MSK / Strimzi).
+  # STRONGLY RECOMMENDED: use Strimzi operator (https://strimzi.io) in production.
+  # Set internal: false and configure externalKafka.bootstrapServers when using
+  # MSK / Confluent Cloud / Strimzi-managed cluster.
+  enabled: false
+  internal: true
+  image: apache/kafka:3.7.0
+  port: 9092
+  storage: 30Gi
+  resources:
+    requests: { cpu: "1",  memory: "2Gi" }
+    limits:   { cpu: "2",  memory: "4Gi" }
+  annotations:
+    # Strimzi-compatible hints for when you migrate to the operator.
+    strimzi.io/recommended: "true"
+externalKafka:
+  bootstrapServers: ""
+
+# -----------------------------------------------------------------------------
+# Ingress. Routes mirror the existing sig-verify Nginx configuration.
+# -----------------------------------------------------------------------------
+ingress:
+  enabled: true
+  className: nginx        # or "contour" / "traefik"
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    enabled: true
+    secretName: pmss-tls
+  # Routes align with the live sig-verify reverse proxy.
+  routes:
+    - path: /api/v1/admin/signatures
+      service: rat-signature-updater
+      port: 8087
+    - path: /api/v1/policy
+      service: config-service
+      port: 8081
+    - path: /api/v1/events
+      service: event-bus
+      port: 8082
+    - path: /api/v1/
+      service: console-api
+      port: 8086
+    - path: /pmss
+      service: admin-console
+      port: 3001
+
+# -----------------------------------------------------------------------------
+# Signing keys. These Secrets MUST be provisioned before `helm install`.
+# See runbooks/DEPLOYMENT.md section "Seed signing keys".
+# Recommended: External Secrets Operator (ESO) pulling from Vault / AWS SM.
+# -----------------------------------------------------------------------------
+signingKeys:
+  # Secret name from which the JWT signing key (PEM, EC P-256) is loaded.
+  jwtSecretName: pmss-jwt-signing-key
+  jwtSecretKey: jwt-signing-key.pem
+  # Secret name from which the config signing key (PEM, EC P-256) is loaded.
+  configSecretName: pmss-config-signing-key
+  configSecretKey: config-signing-key.pem
+  # When using External Secrets Operator, set true and configure externalSecrets.
+  externalSecretsEnabled: false
+  externalSecrets:
+    secretStoreRef:
+      name: vault-backend
+      kind: ClusterSecretStore
+    refreshInterval: 1h
+
+# -----------------------------------------------------------------------------
+# NetworkPolicy. Enforced by default; relax only for explicit reasons.
+# -----------------------------------------------------------------------------
+networkPolicy:
+  enabled: true
+  allowEgressToInternet: false   # Set true ONLY if SDK attestation needs Google/Apple endpoints.
+  allowedEgressCIDRs: []         # e.g. ["10.0.0.0/8"] for an internal DNS/SMTP.
+
+# -----------------------------------------------------------------------------
+# Observability
+# -----------------------------------------------------------------------------
+monitoring:
+  serviceMonitor:
+    enabled: true
+    namespace: monitoring
+    interval: 30s
+  prometheusRule:
+    enabled: true
+
+# -----------------------------------------------------------------------------
+# Placeholder secrets. NEVER set real values here — pass via ExternalSecret,
+# Vault Agent, or `helm install --set`.
+# -----------------------------------------------------------------------------
+secrets:
+  # Values MUST be overridden at deploy time. REPLACE_ME_ON_DEPLOY is a tripwire.
+  dbPassword: REPLACE_ME_ON_DEPLOY
+  redisPassword: ""
+  hmacSalt: REPLACE_ME_ON_DEPLOY
+  auditLogSalt: REPLACE_ME_ON_DEPLOY

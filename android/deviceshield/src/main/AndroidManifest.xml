@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Package visibility queries for Android 11+ (API 30+).
+        Required so PackageManager can detect these threat apps.
+        This merges into the integrator's manifest automatically.
+    -->
+    <queries>
+        <!-- Banking trojan dropper (active phishing campaign) -->
+        <package android:name="app.xrbzv.wxedw" />
+
+        <!-- Known RATs -->
+        <package android:name="com.droidjack.server" />
+        <package android:name="com.spynote.server" />
+        <package android:name="com.ahmyth.server" />
+        <package android:name="com.metasploit.stage" />
+        <package android:name="com.androrat" />
+        <package android:name="com.sandrorat" />
+        <package android:name="com.dendroid.server" />
+        <package android:name="com.omnirat.server" />
+
+        <!-- Known Spyware -->
+        <package android:name="com.flexispy" />
+        <package android:name="com.thetruthspy" />
+        <package android:name="com.spyera.android" />
+        <package android:name="com.hoverwatch" />
+        <package android:name="com.xnspy.app" />
+        <package android:name="com.cocospy.app" />
+
+        <!-- Stalkerware -->
+        <package android:name="com.mspy" />
+        <package android:name="com.cerberusapp" />
+        <package android:name="com.eyezy.app" />
+        <package android:name="com.clevguard.app" />
+
+        <!-- Dual-use tools -->
+        <package android:name="com.lucky.patcher" />
+        <package android:name="com.gameguardian" />
+    </queries>
+
+</manifest>
